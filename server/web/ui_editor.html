@@ -1,0 +1,2863 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Небесные осколки · Редактор экранов</title>
+<style>
+@font-face {
+  font-family: "Philosopher";
+  src: url("philosopher.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Philosopher";
+  src: url("philosopher_bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --bg: #05070d;
+  --bg-2: #080d18;
+  --panel: #0b1220;
+  --panel-2: #0e1728;
+  --line: #1e2c45;
+  --line-soft: #162136;
+  --text: #dbe5f4;
+  --muted: #7f8ea8;
+  --gold: #e7c26b;
+  --gold-2: #f6dfa0;
+  --blue: #74c8ff;
+  --green: #66d49a;
+  --red: #ef7b72;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 600px at 12% -10%, rgba(74, 114, 190, 0.18), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(198, 150, 62, 0.1), transparent 55%),
+    var(--bg);
+  color: var(--text);
+  font: 13px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 58px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(16, 25, 43, 0.92), rgba(7, 11, 20, 0.88));
+  backdrop-filter: blur(8px);
+  flex: 0 0 auto;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand h1 {
+  margin: 0;
+  font-family: "Philosopher", Georgia, serif;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--gold-2);
+  white-space: nowrap;
+}
+
+.brand span {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.header-spacer { flex: 1; }
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(9, 15, 27, 0.8);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.status .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #63708a;
+  box-shadow: 0 0 0 3px rgba(99, 112, 138, 0.14);
+}
+
+.status.ok { color: #bfe8d2; border-color: rgba(102, 212, 154, 0.32); }
+.status.ok .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(102, 212, 154, 0.16); }
+.status.loading .dot { background: var(--gold); animation: pulse 1.1s infinite ease-in-out; }
+.status.error { color: #f2b6b0; border-color: rgba(239, 123, 114, 0.35); }
+.status.error .dot { background: var(--red); }
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+#stageWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background-image:
+    linear-gradient(rgba(70, 104, 160, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(70, 104, 160, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+#stage {
+  position: absolute;
+  width: 844px;
+  height: 390px;
+  transform-origin: top left;
+  border: 1px solid #2b3d5e;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #000;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.035),
+    0 0 40px rgba(80, 130, 210, 0.08);
+}
+
+#game {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+#bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  background: #04060b;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.box {
+  position: absolute;
+  border: 1px dashed rgba(116, 200, 255, 0.52);
+  background: rgba(74, 144, 255, 0.06);
+  border-radius: 3px;
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
+  overflow: hidden;
+}
+
+.box.plate {
+  border: 2px solid rgba(231, 194, 107, 0.82);
+  background: rgba(7, 11, 20, 0.74);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 12px 34px rgba(0, 0, 0, 0.42),
+    inset 0 0 24px rgba(231, 194, 107, 0.06);
+}
+
+.box.plate:hover {
+  background: rgba(231, 194, 107, 0.14);
+  border-color: var(--gold-2);
+}
+
+.box.plate.selected {
+  border-color: var(--gold-2);
+  background: rgba(231, 194, 107, 0.17);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(231, 194, 107, 0.35);
+}
+
+.box:hover {
+  background: rgba(116, 200, 255, 0.13);
+  border-color: rgba(150, 216, 255, 0.85);
+}
+
+.box.selected {
+  z-index: 20;
+  border: 2px solid var(--gold);
+  background: rgba(231, 194, 107, 0.09);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 0 18px rgba(231, 194, 107, 0.22);
+}
+
+.box .tag {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  max-width: calc(100% - 8px);
+  padding: 2px 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(4, 8, 16, 0.78);
+  color: #c4d9f4;
+  font-size: 10px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.box.selected .tag { color: var(--gold-2); }
+.box.edited:not(.selected) .tag { color: #f0d79a; }
+
+.box .boxtext {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  max-height: calc(100% - 30px);
+  overflow: hidden;
+  color: rgba(240, 231, 208, 0.94);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  pointer-events: none;
+}
+
+.box.plate .tag {
+  border: 1px solid rgba(231, 194, 107, 0.35);
+  background: rgba(8, 12, 20, 0.94);
+  color: #f0d79a;
+}
+
+.handle {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #241a06;
+  border-radius: 2px;
+  background: var(--gold);
+  opacity: 0;
+  transition: opacity 0.08s ease;
+  touch-action: none;
+}
+
+.box.selected .handle { opacity: 1; }
+
+.handle[data-handle="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+.handle[data-handle="n"]  { left: calc(50% - 4.5px); top: -5px; cursor: ns-resize; }
+.handle[data-handle="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
+.handle[data-handle="e"]  { right: -5px; top: calc(50% - 4.5px); cursor: ew-resize; }
+.handle[data-handle="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+.handle[data-handle="s"]  { left: calc(50% - 4.5px); bottom: -5px; cursor: ns-resize; }
+.handle[data-handle="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.handle[data-handle="w"]  { left: -5px; top: calc(50% - 4.5px); cursor: ew-resize; }
+
+.stage-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: rgba(5, 9, 17, 0.78);
+  color: #6f7f99;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+aside {
+  display: flex;
+  flex-direction: column;
+  width: 384px;
+  flex: 0 0 auto;
+  border-left: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  min-height: 0;
+  overflow-y: auto;
+}
+
+aside::-webkit-scrollbar { width: 8px; }
+aside::-webkit-scrollbar-thumb { border-radius: 8px; background: #23324c; }
+
+.devicebar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 14px 8px;
+}
+
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #070d19;
+}
+
+.ctl > span {
+  flex: 0 0 auto;
+  color: #73849f;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ctl select,
+.ctl input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #e4edfa;
+  font: 12px "Segoe UI", system-ui, sans-serif;
+  user-select: text;
+}
+
+.ctl select option { background: #0b1220; color: #e4edfa; }
+
+.ctl.custom {
+  grid-column: 1 / -1;
+  display: none;
+}
+
+.ctl.custom.show { display: flex; }
+
+.ctl.custom input {
+  width: 64px;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-family: ui-monospace, Consolas, monospace;
+  text-align: center;
+}
+
+.hint {
+  margin: 0 14px 10px;
+  padding: 9px 11px;
+  border: 1px solid rgba(116, 200, 255, 0.16);
+  border-radius: 7px;
+  background: rgba(116, 200, 255, 0.04);
+  color: #8fa3c1;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.hint b { color: #c7dcf5; font-weight: 600; }
+
+.pagelist {
+  max-height: 176px;
+  min-height: 92px;
+  overflow-y: auto;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pagegroup {
+  padding: 7px 6px 4px;
+  color: #6d7f9a;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.pageitem {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  margin-bottom: 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pageitem:hover { background: rgba(116, 200, 255, 0.05); }
+
+.pageitem.active {
+  border-color: rgba(231, 194, 107, 0.45);
+  background: rgba(231, 194, 107, 0.08);
+}
+
+.pageitem .pdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2d3d58;
+}
+
+.pageitem.edited .pdot {
+  background: var(--gold);
+  box-shadow: 0 0 7px rgba(231, 194, 107, 0.55);
+}
+
+.pageitem .pname {
+  min-width: 0;
+  overflow: hidden;
+  color: #cfdcef;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pageitem.active .pname { color: var(--gold-2); }
+
+.pageitem .pcount {
+  color: #5f708c;
+  font: 10px ui-monospace, Consolas, monospace;
+}
+
+.pagebar {
+  display: none;
+  gap: 7px;
+  padding: 8px 14px 6px;
+}
+
+.pagebar.show { display: flex; }
+
+.pagebar button {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0a1120;
+  color: #93a6c3;
+  font: 600 11px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.pagebar button:hover { border-color: #3c5277; color: var(--text); }
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chips:empty { display: none; }
+
+.chip {
+  max-width: 100%;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #0a1120;
+  color: #a9b9d0;
+  font: 600 11px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chip:hover { border-color: #3c5277; color: var(--text); }
+
+.chip.selected {
+  border-color: var(--gold);
+  color: var(--gold-2);
+  background: rgba(231, 194, 107, 0.12);
+}
+
+.bgbright {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: #73849f;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.bgbright input {
+  width: 78px;
+  accent-color: var(--gold);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px 8px;
+  color: #9aabc4;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.section-head .count { color: #5f708c; letter-spacing: 0; text-transform: none; }
+
+.miniadd {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #0a1120;
+  color: #93a6c3;
+  font: 600 10.5px "Segoe UI", system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.miniadd:hover { border-color: #3c5277; color: var(--text); }
+.miniadd[hidden] { display: none; }
+
+#list {
+  flex: 0 0 auto;
+  max-height: 220px;
+  min-height: 80px;
+  overflow-y: auto;
+  padding: 0 10px 10px;
+}
+
+#list::-webkit-scrollbar,
+#sidebarScroll::-webkit-scrollbar,
+.pagelist::-webkit-scrollbar { width: 8px; }
+
+#list::-webkit-scrollbar-thumb,
+#sidebarScroll::-webkit-scrollbar-thumb,
+.pagelist::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: #23324c;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  margin-bottom: 3px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.item:hover { background: rgba(116, 200, 255, 0.05); }
+
+.item.selected {
+  border-color: rgba(231, 194, 107, 0.45);
+  background: rgba(231, 194, 107, 0.08);
+}
+
+.item .mark {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #2d3d58;
+}
+
+.item.edited .mark {
+  background: var(--gold);
+  box-shadow: 0 0 7px rgba(231, 194, 107, 0.55);
+}
+
+.item .name {
+  min-width: 0;
+  overflow: hidden;
+  color: #cfdcef;
+  font-size: 12.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.item.selected .name { color: var(--gold-2); }
+
+.item .coords {
+  color: #637390;
+  font: 10.5px/1 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: nowrap;
+}
+
+.props {
+  flex: 0 0 auto;
+  padding: 12px 14px 10px;
+  border-top: 1px solid var(--line);
+  background: rgba(5, 9, 17, 0.36);
+}
+
+.props-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+  color: #aebed6;
+  font-size: 12px;
+}
+
+.props-title b {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.badge {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: #64748f;
+  font: 9.5px/1.35 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+.props-empty {
+  padding: 10px 2px 12px;
+  color: #5f6f8a;
+  font-size: 12px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 9px;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #070d19;
+}
+
+.field span {
+  width: 12px;
+  color: #73849f;
+  font: 600 10px/1 ui-monospace, Consolas, monospace;
+  text-transform: uppercase;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #e4edfa;
+  font: 12px/1.4 ui-monospace, Consolas, monospace;
+  user-select: text;
+}
+
+.field.wide {
+  grid-column: 1 / -1;
+}
+
+.field.wide span {
+  width: auto;
+  min-width: 40px;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+
+.field.wide input { font-family: "Segoe UI", system-ui, sans-serif; }
+
+.field input::-webkit-outer-spin-button,
+.field input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.mini {
+  margin-top: 7px;
+  color: #5f708c;
+  font: 10.5px/1.4 ui-monospace, Consolas, monospace;
+}
+
+.props-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.props-actions button {
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #0a1120;
+  color: #93a6c3;
+  font: 600 11px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.props-actions button:hover:not(:disabled) { border-color: #3c5277; color: var(--text); }
+.props-actions button:disabled { opacity: 0.38; cursor: default; }
+.props-actions button.danger:hover:not(:disabled) { border-color: rgba(239, 123, 114, 0.55); color: #ffc4be; }
+.props-actions button[hidden] { display: none; }
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  padding: 10px 14px 10px;
+  border-top: 1px solid var(--line);
+}
+
+.actions button {
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #0a1120;
+  color: #b3c3da;
+  font: 600 12px "Segoe UI", system-ui, sans-serif;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.actions button:hover { border-color: #3a5074; color: var(--text); background: #0d1729; }
+
+.actions .primary {
+  grid-column: 1 / -1;
+  border-color: rgba(231, 194, 107, 0.62);
+  background: linear-gradient(180deg, #d9b25c, #b98f3e);
+  color: #201608;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.actions .primary:hover {
+  background: linear-gradient(180deg, #ecc973, #c99c45);
+  border-color: var(--gold-2);
+  color: #1a1205;
+}
+
+.actions .danger:hover {
+  border-color: rgba(239, 123, 114, 0.55);
+  color: #ffc4be;
+  background: rgba(239, 123, 114, 0.08);
+}
+
+.footnote {
+  padding: 0 16px 12px;
+  color: #56657d;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+
+.footnote code {
+  color: #8ea4c4;
+  font: 10px ui-monospace, Consolas, monospace;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 100;
+  transform: translate(-50%, 18px);
+  padding: 9px 16px;
+  border: 1px solid rgba(231, 194, 107, 0.42);
+  border-radius: 8px;
+  background: rgba(12, 18, 31, 0.96);
+  color: var(--gold-2);
+  font-size: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.banner {
+  display: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(239, 183, 90, 0.35);
+  background: rgba(180, 124, 30, 0.12);
+  color: #f0d29a;
+  font-size: 12px;
+}
+
+.banner.show { display: block; }
+
+@media (max-width: 1100px) {
+  aside { width: 340px; }
+}
+
+@media (max-width: 860px) {
+  body { overflow: auto; }
+  main { flex-direction: column; }
+  #stageWrap { min-height: 300px; }
+  aside {
+    width: 100%;
+    max-height: 62vh;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Небесные осколки</h1>
+    <span id="brandSub">редактор экранов · 844 × 390</span>
+  </div>
+  <div class="header-spacer"></div>
+  <div class="status loading" id="status"><span class="dot"></span><span id="statusText">Загрузка игры…</span></div>
+</header>
+
+<div class="banner" id="fileBanner">
+  Редактор открыт как файл. Запусти его через сервер (например, <b>python -m http.server</b>), иначе браузер не даст сохранить раскладку.
+</div>
+
+<main>
+  <section id="stageWrap">
+    <div id="stage">
+      <img id="bg" alt="">
+      <iframe id="game" title="Игра" allow="autoplay; fullscreen"></iframe>
+      <div id="overlay"></div>
+    </div>
+    <div class="stage-caption" id="caption">живое превью · тяни рамки и углы</div>
+  </section>
+
+  <aside>
+    <div class="devicebar">
+      <label class="ctl"><span>Версия</span>
+        <select id="modeSelect">
+          <option value="mobile">Мобильная</option>
+          <option value="web">Веб</option>
+        </select>
+      </label>
+      <label class="ctl"><span>Экран</span>
+        <select id="deviceSelect"></select>
+      </label>
+      <label class="ctl custom" id="customSize">
+        <span>Свой</span>
+        <input id="customW" type="number" min="320" max="3840" step="1" title="Ширина, px">
+        <span>×</span>
+        <input id="customH" type="number" min="240" max="2160" step="1" title="Высота, px">
+      </label>
+    </div>
+
+    <div class="hint">
+      <b>Страницы:</b> выбери экран или шаг обучения. Плашки двигаются мышкой,
+      а точные числа X, Y, W, H можно вписать справа. Всё сохраняется в браузере.
+      <br><br>Для живых экранов (лобби, бой, инвентарь, магазин) превью — настоящая игра.
+      Шаги обучения показаны на снимках экрана.
+    </div>
+
+    <div class="pagelist" id="pageList"></div>
+
+    <div class="pagebar" id="pageBar">
+      <button type="button" id="bgPick">Свой фон…</button>
+      <button type="button" id="bgClear">Стандартный</button>
+      <button type="button" id="bgNone">Без фона</button>
+      <label class="bgbright"><span>Фон</span><input type="range" id="bgOpacity" min="15" max="100" value="100"></label>
+      <input type="file" id="bgFile" accept="image/*" hidden>
+    </div>
+
+    <div class="chips" id="plateChips"></div>
+
+    <div class="section-head">
+      <span>Элементы</span>
+      <span class="count" id="count">—</span>
+      <button type="button" class="miniadd" id="addPlate" hidden>+ плашка</button>
+    </div>
+    <div id="list"></div>
+
+    <div class="props">
+      <div class="props-title">
+        <b id="propsName">Элемент не выбран</b>
+        <span class="badge" id="propsId">—</span>
+      </div>
+      <div id="propsEmpty" class="props-empty">Нажми на рамку в игре или строку списка.</div>
+      <div id="propsFields" style="display:none">
+        <div class="fields">
+          <label class="field"><span>X</span><input type="number" id="inputX" step="1"></label>
+          <label class="field"><span>Y</span><input type="number" id="inputY" step="1"></label>
+          <label class="field"><span>W</span><input type="number" id="inputW" step="1"></label>
+          <label class="field"><span>H</span><input type="number" id="inputH" step="1"></label>
+          <label class="field wide"><span>Имя</span><input type="text" id="inputLabel"></label>
+          <label class="field wide"><span>Текст</span><input type="text" id="inputText"></label>
+        </div>
+        <div class="mini" id="actualRect">—</div>
+        <div class="props-actions">
+          <button type="button" id="resetOne">По умолчанию</button>
+          <button type="button" id="duplicateOne">Дублировать</button>
+          <button type="button" class="danger" id="deleteOne" hidden>Удалить</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="primary" id="downloadScreens">Скачать screens_layout.json</button>
+      <button type="button" id="download">Скачать ui_layout.json</button>
+      <button type="button" id="copy">Скопировать JSON</button>
+      <button type="button" id="importJson">Импорт JSON</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <button type="button" id="reload">Перезагрузить игру</button>
+      <button type="button" id="undo" disabled>Отменить</button>
+      <button type="button" id="redo" disabled>Повторить</button>
+      <button type="button" class="danger" id="resetAll">Сбросить всё</button>
+      <button type="button" id="resetView">Вписать экран</button>
+    </div>
+
+    <div class="footnote">
+      Ctrl+Z — отменить, Ctrl+Shift+Z — вернуть. Сохраняется в
+      <code>localStorage</code>. <code>ui_layout.json</code> — для живых экранов,
+      <code>screens_layout.json</code> — все страницы и плашки обучения.
+    </div>
+  </aside>
+</main>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  const REF = { w: 844, h: 390 };
+  const REF_WEB = { w: 1280, h: 720 };
+  const STORAGE_V1 = "three_skies_ui_layout";
+  const STORAGE_WEB = "three_skies_ui_layout_web";
+  const STORAGE_V2 = "three_skies_screen_layout_v2";
+  const MIN_SIZE = 8;
+  const SNAP_PX = 5;
+
+  const DEVICES = {
+    mobile: [
+      { id: "844x390", label: "Телефон 844×390", w: 844, h: 390 },
+      { id: "852x393", label: "iPhone 15 852×393", w: 852, h: 393 },
+      { id: "896x414", label: "iPhone 11 896×414", w: 896, h: 414 },
+      { id: "915x412", label: "Android 915×412", w: 915, h: 412 },
+      { id: "926x428", label: "iPhone Max 926×428", w: 926, h: 428 },
+      { id: "960x540", label: "Телефон 16:9 960×540", w: 960, h: 540 },
+      { id: "780x360", label: "Малый 780×360", w: 780, h: 360 }
+    ],
+    web: [
+      { id: "1280x720", label: "Веб 1280×720", w: 1280, h: 720 },
+      { id: "1440x734", label: "Веб 1440×734", w: 1440, h: 734 },
+      { id: "1600x900", label: "Веб 1600×900", w: 1600, h: 900 },
+      { id: "1920x1080", label: "Веб 1920×1080", w: 1920, h: 1080 }
+    ]
+  };
+
+  const PLATE = {
+    dialog: { x: 84, y: 75, w: 676, h: 181, label: "Окно обучения", text: "" },
+    hint: { x: 300, y: 13, w: 324, h: 35, label: "Подсказка сверху", text: "" },
+    side: { x: 24, y: 67, w: 267, h: 55, label: "Подсказка слева", text: "" },
+    skip: { x: 633, y: 13, w: 198, h: 35, label: "Пропустить обучение", text: "Пропустить обучение" },
+    press: { x: 590, y: 236, w: 190, h: 52, label: "Подсказка «нажми навык»", text: "Нажми навык" },
+    nav: { x: 340, y: 130, w: 164, h: 164, label: "Стрелка к цели", text: "" }
+  };
+
+  function plate(id, text, label) {
+    const base = PLATE[id];
+    return {
+      x: base.x, y: base.y, w: base.w, h: base.h,
+      label: label || base.label,
+      text: text === undefined ? base.text : text
+    };
+  }
+
+  const PAGE_DEFS = [
+    { id: "loading", section: "Экраны", label: "Загрузка (HTML)", kind: "static", bg: "", defaults: {
+      "loading.logo": { x: 300, y: 70, w: 244, h: 64, label: "Логотип", text: "Небесные осколки" },
+      "loading.bar": { x: 222, y: 300, w: 400, h: 18, label: "Полоска загрузки", text: "" },
+      "loading.age": { x: 770, y: 18, w: 56, h: 32, label: "Плашка 12+", text: "12+" },
+      "loading.legal": { x: 150, y: 330, w: 544, h: 44, label: "Юридический текст", text: "Продолжая игру, вы подтверждаете, что вам уже есть 12 лет…" }
+    } },
+    { id: "lobby", section: "Экраны", label: "Лобби", kind: "live", group: "lobby", prefix: "lobby." },
+    { id: "search", section: "Экраны", label: "Поиск матча", kind: "static", bg: "editor-bg/search.jpg", defaults: {
+      "search.logo": { x: 352, y: 4, w: 140, h: 48, label: "Логотип", text: "" },
+      "search.title": { x: 362, y: 88, w: 120, h: 20, label: "«Поиск матча»", text: "ПОИСК МАТЧА" },
+      "search.light": { x: 30, y: 125, w: 303, h: 183, label: "Команда света", text: "" },
+      "search.dark": { x: 560, y: 125, w: 254, h: 183, label: "Команда тьмы", text: "" },
+      "search.vs": { x: 408, y: 196, w: 28, h: 18, label: "VS", text: "VS" },
+      "search.status": { x: 360, y: 318, w: 124, h: 20, label: "«Поиск игроков…»", text: "Поиск игроков…" },
+      "search.bar": { x: 102, y: 356, w: 636, h: 16, label: "Полоска поиска", text: "" }
+    } },
+    { id: "rules", section: "Экраны", label: "Правила боя", kind: "static", bg: "editor-bg/rules.jpg", defaults: {
+      "rules.panel": { x: 90, y: 40, w: 664, h: 310, label: "Окно правил", text: "" },
+      "rules.close": { x: 700, y: 48, w: 42, h: 42, label: "Закрыть", text: "×" }
+    } },
+    { id: "battle", section: "Экраны", label: "Бой / HUD", kind: "live", group: "battle", prefix: "hud.", autoplay: true },
+    { id: "pause", section: "Экраны", label: "Пауза", kind: "static", bg: "editor-bg/battle.jpg", defaults: {
+      "pause.panel": { x: 240, y: 45, w: 364, h: 300, label: "Окно паузы", text: "" },
+      "pause.resume": { x: 310, y: 118, w: 224, h: 40, label: "Продолжить", text: "Продолжить" },
+      "pause.rules": { x: 310, y: 168, w: 224, h: 40, label: "Правила", text: "Правила" },
+      "pause.settings": { x: 310, y: 218, w: 224, h: 40, label: "Настройки", text: "Настройки" },
+      "pause.lobby": { x: 310, y: 268, w: 224, h: 40, label: "В лобби", text: "В лобби" }
+    } },
+    { id: "results", section: "Экраны", label: "Итоги боя", kind: "static", bg: "editor-bg/results.jpg", defaults: {
+      "results.title": { x: 331, y: 35, w: 183, h: 31, label: "Заголовок", text: "ПОБЕДА" },
+      "results.table": { x: 356, y: 140, w: 388, h: 284, label: "Таблица игроков", text: "" },
+      "results.x2": { x: 405, y: 218, w: 288, h: 30, label: "x2 за рекламу", text: "×2 за рекламу" },
+      "results.lobby": { x: 442, y: 473, w: 120, h: 37, label: "В лобби", text: "В лобби" }
+    } },
+    { id: "inventory", section: "Экраны", label: "Инвентарь", kind: "live", group: "inventory", prefix: "inventory.", view: "inventory" },
+    { id: "shop", section: "Экраны", label: "Магазин", kind: "live", group: "shop", prefix: "shop.", view: "shop" },
+    { id: "topup", section: "Экраны", label: "Пополнение осколков", kind: "static", bg: "editor-bg/topup.jpg", defaults: {
+      "topup.panel": { x: 170, y: 55, w: 504, h: 285, label: "Окно пополнения", text: "" },
+      "topup.close": { x: 640, y: 64, w: 36, h: 36, label: "Закрыть", text: "×" },
+      "topup.buy": { x: 300, y: 262, w: 244, h: 48, label: "Купить", text: "Купить" }
+    } },
+    { id: "settings", section: "Экраны", label: "Настройки", kind: "static", bg: "", defaults: {
+      "settings.panel": { x: 100, y: 30, w: 644, h: 330, label: "Панель настроек", text: "" },
+      "settings.close": { x: 700, y: 40, w: 42, h: 42, label: "Закрыть", text: "×" }
+    } },
+    { id: "credits", section: "Экраны", label: "Авторы и лицензии", kind: "static", bg: "", defaults: {
+      "credits.panel": { x: 120, y: 40, w: 604, h: 310, label: "Окно «Авторы»", text: "" },
+      "credits.close": { x: 680, y: 50, w: 36, h: 36, label: "Закрыть", text: "×" }
+    } },
+    { id: "t_welcome", section: "Обучение", label: "1. Добро пожаловать", kind: "static", bg: "editor-bg/t-welcome.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Добро пожаловать! Цель игры — разбить Оболочку…"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_uitour", section: "Обучение", label: "2. Тур по интерфейсу", kind: "static", bg: "editor-bg/t-duel.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Тур: миникарта → скиллы → аватарка"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_duel", section: "Обучение", label: "3. Дуэль 1v1", kind: "static", bg: "editor-bg/t-duel.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Шаг 1/3 · Дуэль: победи тренировочного бота"),
+      "tutorial.press": plate("press", "Нажми навык 1"),
+      "tutorial.skip": plate("skip"),
+      "tutorial.navigator": plate("nav")
+    } },
+    { id: "t_step1", section: "Обучение", label: "4. Шаг 1/3 пройден", kind: "static", bg: "editor-bg/t-duel.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Шаг 1/3 пройден. Дуэль позади. Теперь фонтан: собери 15 монет.")
+    } },
+    { id: "t_fountain", section: "Обучение", label: "5. Фонтан и монеты", kind: "static", bg: "editor-bg/t-fountain.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Иди к фонтану и собери 15 монет"),
+      "tutorial.side": plate("side", "Собери 15 монет"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_shop", section: "Обучение", label: "6. Лавка", kind: "static", bg: "editor-bg/t-shop.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Монеты собраны. Иди в магазин"),
+      "tutorial.side": plate("side", "Купи «Крылатые ботинки»: +15% скорости"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_team2_intro", section: "Обучение", label: "7. Вступление к 2v2", kind: "static", bg: "editor-bg/t-team2.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Шаг 2/3 · Пара. Теперь с тобой союзница-Охотница.")
+    } },
+    { id: "t_team2", section: "Обучение", label: "8. Бой 2v2", kind: "static", bg: "editor-bg/t-team2.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Шаг 2/3 · Пара: победи двух врагов"),
+      "tutorial.press": plate("press", "Нажми навык 2"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_step2", section: "Обучение", label: "9. Шаг 2/3 пройден", kind: "static", bg: "editor-bg/t-team2.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Шаг 2/3 пройден. Пара победила. Дальше — команда 3 на 3.")
+    } },
+    { id: "t_team3", section: "Обучение", label: "10. Бой 3v3", kind: "static", bg: "editor-bg/t-team3.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Шаг 3/3 · Команда выходит в бой"),
+      "tutorial.press": plate("press", "Нажми навык 3"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_step3", section: "Обучение", label: "11. Шаг 3/3 пройден", kind: "static", bg: "editor-bg/t-team3.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Шаг 3/3 пройден. Команда победила. Осталась Оболочка.")
+    } },
+    { id: "t_shell_intro", section: "Обучение", label: "12. Вступление к Оболочке", kind: "static", bg: "editor-bg/t-shell.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Финал: Оболочка. Разбей её и донеси Небесный Осколок на базу.")
+    } },
+    { id: "t_shell", section: "Обучение", label: "13. Оболочка", kind: "static", bg: "editor-bg/t-shell.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Уничтожь Оболочку — внутри неё Небесный Осколок"),
+      "tutorial.press": plate("press", "Нажми навык 3"),
+      "tutorial.skip": plate("skip")
+    } },
+    { id: "t_crystal", section: "Обучение", label: "14. Осколок и база", kind: "static", bg: "editor-bg/t-shell.jpg", defaults: {
+      "tutorial.hint": plate("hint", "Неси Осколок на свою базу"),
+      "tutorial.skip": plate("skip"),
+      "tutorial.navigator": plate("nav")
+    } },
+    { id: "t_victory", section: "Обучение", label: "15. Победа обучения", kind: "static", bg: "editor-bg/t-skip.jpg", defaults: {
+      "tutorial.dialog": plate("dialog", "Обучение пройдено! Ты прошёл дуэль, пару, команду и Оболочку.")
+    } }
+  ];
+
+  const stage = document.getElementById("stage");
+  const stageWrap = document.getElementById("stageWrap");
+  const frame = document.getElementById("game");
+  const bgEl = document.getElementById("bg");
+  const bgOpacity = document.getElementById("bgOpacity");
+  const bgNone = document.getElementById("bgNone");
+  const overlay = document.getElementById("overlay");
+  const listEl = document.getElementById("list");
+  const plateChips = document.getElementById("plateChips");
+  const countEl = document.getElementById("count");
+  const statusEl = document.getElementById("status");
+  const statusTextEl = document.getElementById("statusText");
+  const propsName = document.getElementById("propsName");
+  const propsId = document.getElementById("propsId");
+  const propsEmpty = document.getElementById("propsEmpty");
+  const propsFields = document.getElementById("propsFields");
+  const inputX = document.getElementById("inputX");
+  const inputY = document.getElementById("inputY");
+  const inputW = document.getElementById("inputW");
+  const inputH = document.getElementById("inputH");
+  const inputLabel = document.getElementById("inputLabel");
+  const inputText = document.getElementById("inputText");
+  const actualRectEl = document.getElementById("actualRect");
+  const resetOne = document.getElementById("resetOne");
+  const duplicateOne = document.getElementById("duplicateOne");
+  const deleteOne = document.getElementById("deleteOne");
+  const importFile = document.getElementById("importFile");
+  const toastEl = document.getElementById("toast");
+  const fileBanner = document.getElementById("fileBanner");
+  const undoButton = document.getElementById("undo");
+  const redoButton = document.getElementById("redo");
+  const pageListEl = document.getElementById("pageList");
+  const pageBar = document.getElementById("pageBar");
+  const addPlateButton = document.getElementById("addPlate");
+  const modeSelect = document.getElementById("modeSelect");
+  const deviceSelect = document.getElementById("deviceSelect");
+  const customSize = document.getElementById("customSize");
+  const customW = document.getElementById("customW");
+  const customH = document.getElementById("customH");
+  const caption = document.getElementById("caption");
+  const brandSub = document.getElementById("brandSub");
+
+  let mode = "mobile";
+  let device = { id: "844x390", w: 844, h: 390 };
+  let pageId = "lobby";
+  let doc = { version: 2, pages: {} };
+  let layouts = { mobile: emptyLayout(REF), web: emptyLayout(REF_WEB) };
+  let layout = layouts.mobile;
+  let sceneElements = [];
+  const suppressedSeed = new Set();
+  let selectedId = null;
+  let gameWin = null;
+  let ready = false;
+  let loadToken = 0;
+  let pollTimer = 0;
+  let liveTimer = 0;
+  let drag = null;
+  let saveTimer = 0;
+  let saveDocTimer = 0;
+  let pushRaf = 0;
+  let pendingPush = null;
+  let toastTimer = 0;
+  let history = [];
+  let future = [];
+  let fitScale = 1;
+  const boxEls = new Map();
+
+  if (location.protocol === "file:") {
+    fileBanner.classList.add("show");
+  }
+
+  /* ---------------- utils ---------------- */
+
+  function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
+  function round(value) {
+    return Math.round(value);
+  }
+
+  function normalizeRect(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const x = Number(raw.x);
+    const y = Number(raw.y);
+    const w = Number(raw.w);
+    const h = Number(raw.h);
+    if (![x, y, w, h].every(Number.isFinite)) return null;
+    if (w < 1 || h < 1) return null;
+    return { x: round(x), y: round(y), w: round(w), h: round(h) };
+  }
+
+  function parseJson(text) {
+    try { return JSON.parse(text); } catch (error) { return null; }
+  }
+
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  /* ---------------- pages / storage ---------------- */
+
+  function pageDef(id) {
+    return PAGE_DEFS.find((p) => p.id === id) || PAGE_DEFS[0];
+  }
+
+  function currentPage() {
+    return pageDef(pageId);
+  }
+
+  function pageBg(def) {
+    const saved = doc.pages[def.id];
+    if (saved && typeof saved.bg === "string") return saved.bg;
+    return def.bg || "";
+  }
+
+  function isLive(page) {
+    return page.kind === "live";
+  }
+
+  function emptyLayout(refSize) {
+    return {
+      version: 1,
+      reference: { width: refSize.w, height: refSize.h },
+      elements: {}
+    };
+  }
+
+  function isWebLive() {
+    return isLive(currentPage()) && mode === "web";
+  }
+
+  function activeRef() {
+    return isWebLive() ? REF_WEB : REF;
+  }
+
+  function buildDefaults() {
+    const pages = {};
+    for (const def of PAGE_DEFS) {
+      if (def.kind !== "static") continue;
+      const plates = {};
+      for (const [id, p] of Object.entries(def.defaults || {})) {
+        plates[id] = {
+          x: round(p.x), y: round(p.y), w: round(p.w), h: round(p.h),
+          label: String(p.label || id),
+          text: String(p.text || "")
+        };
+      }
+      pages[def.id] = { plates };
+    }
+    return { version: 2, pages };
+  }
+
+  function loadAll() {
+    doc = buildDefaults();
+
+    const savedV2 = parseJson(localStorage.getItem(STORAGE_V2) || "");
+    if (savedV2 && typeof savedV2 === "object" && savedV2.pages) {
+      for (const [pid, page] of Object.entries(savedV2.pages)) {
+        if (!doc.pages[pid]) doc.pages[pid] = { plates: {} };
+        if (page && typeof page.bg === "string") doc.pages[pid].bg = page.bg;
+        const plates = (page && page.plates) || {};
+        for (const [eid, raw] of Object.entries(plates)) {
+          const rect = normalizeRect(raw);
+          if (!rect) continue;
+          doc.pages[pid].plates[eid] = {
+            x: rect.x, y: rect.y, w: rect.w, h: rect.h,
+            label: String(raw.label || eid),
+            text: String(raw.text || "")
+          };
+        }
+      }
+    }
+
+    const savedV1 = parseJson(localStorage.getItem(STORAGE_V1) || "");
+    if (savedV1 && typeof savedV1 === "object" && savedV1.elements) {
+      for (const [id, raw] of Object.entries(savedV1.elements)) {
+        const rect = normalizeRect(raw);
+        if (rect) layouts.mobile.elements[String(id)] = rect;
+      }
+    }
+
+    const savedWeb = parseJson(localStorage.getItem(STORAGE_WEB) || "");
+    if (savedWeb && typeof savedWeb === "object" && savedWeb.elements) {
+      for (const [id, raw] of Object.entries(savedWeb.elements)) {
+        const rect = normalizeRect(raw);
+        if (rect) layouts.web.elements[String(id)] = rect;
+      }
+    }
+
+    layout = layouts.mobile;
+  }
+
+  function saveLayoutNow() {
+    try {
+      localStorage.setItem(STORAGE_V1, JSON.stringify(layouts.mobile));
+      localStorage.setItem(STORAGE_WEB, JSON.stringify(layouts.web));
+    } catch (error) {
+      console.warn("Не удалось сохранить ui_layout", error);
+    }
+  }
+
+  async function fetchLayoutFile(url) {
+    try {
+      const response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data && typeof data === "object" ? data : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function mergeBaked(target, data) {
+    if (!data || !data.elements || typeof data.elements !== "object") return false;
+    let changed = false;
+    for (const [id, raw] of Object.entries(data.elements)) {
+      if (target.elements[id]) continue;
+      const rect = normalizeRect(raw);
+      if (rect) {
+        target.elements[id] = rect;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  async function loadBakedLayout() {
+    const [mobileData, webData] = await Promise.all([
+      fetchLayoutFile("ui_layout.json"),
+      fetchLayoutFile("ui_layout_web.json")
+    ]);
+    const changedMobile = mergeBaked(layouts.mobile, mobileData);
+    const changedWeb = mergeBaked(layouts.web, webData);
+    if (changedMobile || changedWeb) {
+      saveLayoutSoon();
+      if (isLive(currentPage())) readFromGame();
+      renderPages();
+      updateCounts();
+    }
+  }
+
+  function saveLayoutSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveLayoutNow, 220);
+  }
+
+  function saveDocNow() {
+    try {
+      localStorage.setItem(STORAGE_V2, JSON.stringify(doc));
+    } catch (error) {
+      toast("Браузер не смог сохранить: хранилище переполнено");
+    }
+  }
+
+  function saveDocSoon() {
+    clearTimeout(saveDocTimer);
+    saveDocTimer = setTimeout(saveDocNow, 220);
+  }
+
+  function saveAllNow() {
+    saveLayoutNow();
+    saveDocNow();
+  }
+
+  function saveView() {
+    try {
+      localStorage.setItem("three_skies_editor_view", JSON.stringify({ mode, device, pageId }));
+    } catch (error) {
+      /* ignore */
+    }
+  }
+
+  /* ---------------- history ---------------- */
+
+  function snapshot() {
+    return JSON.stringify({ layout, doc });
+  }
+
+  function updateHistoryButtons() {
+    undoButton.disabled = history.length === 0;
+    redoButton.disabled = future.length === 0;
+  }
+
+  function pushHistory() {
+    const snap = snapshot();
+    if (history.length && history[history.length - 1] === snap) return;
+    history.push(snap);
+    if (history.length > 80) history.shift();
+    future = [];
+    updateHistoryButtons();
+  }
+
+  function restoreSnapshot(snap) {
+    const parsed = parseJson(snap);
+    if (parsed && parsed.layout && parsed.doc) {
+      layout = parsed.layout;
+      doc = parsed.doc;
+    }
+    saveAllNow();
+    applyLayoutToGame();
+    render();
+    updateHistoryButtons();
+    refreshFromGameSoon();
+  }
+
+  function undo() {
+    if (!history.length) return;
+    future.push(snapshot());
+    restoreSnapshot(history.pop());
+    toast("Действие отменено");
+  }
+
+  function redo() {
+    if (!future.length) return;
+    history.push(snapshot());
+    restoreSnapshot(future.pop());
+    toast("Действие возвращено");
+  }
+
+  /* ---------------- elements ---------------- */
+
+  function staticElements(page) {
+    const saved = (doc.pages[page.id] && doc.pages[page.id].plates) || {};
+    return Object.entries(saved).map(([id, p]) => {
+      const def = (page.defaults || {})[id];
+      return {
+        id,
+        label: p.label || id,
+        text: p.text || "",
+        rect: { x: p.x, y: p.y, w: p.w, h: p.h },
+        baseRect: def ? { x: def.x, y: def.y, w: def.w, h: def.h } : null
+      };
+    }).sort((a, b) => a.label.localeCompare(b.label, "ru"));
+  }
+
+  function activeElements() {
+    const page = currentPage();
+    if (!isLive(page)) return staticElements(page);
+    return sceneElements
+      .filter((el) => el.group === page.group)
+      .sort((a, b) => a.label.localeCompare(b.label, "ru"));
+  }
+
+  function findElement(id) {
+    return activeElements().find((el) => el.id === id) || null;
+  }
+
+  function effectiveRect(el) {
+    if (isLive(currentPage())) {
+      return layout.elements[el.id] ? { ...layout.elements[el.id] } : { ...el.rect };
+    }
+    return { ...el.rect };
+  }
+
+  function clampRect(rect) {
+    const ref = activeRef();
+    const x = round(clamp(rect.x, 0, ref.w - MIN_SIZE));
+    const y = round(clamp(rect.y, 0, ref.h - MIN_SIZE));
+    const w = round(clamp(rect.w, MIN_SIZE, ref.w - x));
+    const h = round(clamp(rect.h, MIN_SIZE, ref.h - y));
+    return { x, y, w, h };
+  }
+
+  function setRect(id, rect, options = {}) {
+    const el = findElement(id);
+    if (!el) return;
+    const next = clampRect(rect);
+    if (isLive(currentPage())) {
+      suppressedSeed.delete(id);
+      layout.elements[id] = next;
+      saveLayoutSoon();
+      if (options.push !== false) pushRect(id, next);
+    } else {
+      const page = doc.pages[pageId];
+      if (!page || !page.plates[id]) return;
+      page.plates[id].x = next.x;
+      page.plates[id].y = next.y;
+      page.plates[id].w = next.w;
+      page.plates[id].h = next.h;
+      saveDocSoon();
+    }
+    updateBox(id);
+    updateListItem(id);
+    if (selectedId === id) updateProps();
+    updateCounts();
+  }
+
+  function resetElement(id) {
+    const el = findElement(id);
+    if (!el) return;
+    pushHistory();
+    const page = currentPage();
+    if (isLive(page)) {
+      suppressedSeed.add(id);
+      delete layout.elements[id];
+      saveLayoutSoon();
+      if (gameWin && typeof gameWin.__uiReset === "function") {
+        try { gameWin.__uiReset(id); } catch (error) { console.warn(error); }
+      }
+      if (el.baseRect) el.rect = { ...el.baseRect };
+      refreshFromGameSoon();
+    } else {
+      const def = (page.defaults || {})[id];
+      const saved = doc.pages[pageId].plates[id];
+      if (def) {
+        saved.x = def.x; saved.y = def.y; saved.w = def.w; saved.h = def.h;
+        saved.label = def.label || saved.label;
+        saved.text = def.text || "";
+      } else {
+        delete doc.pages[pageId].plates[id];
+        if (selectedId === id) selectedId = null;
+      }
+      saveDocSoon();
+    }
+    render();
+    toast("Элемент возвращён по умолчанию");
+  }
+
+  function addPlate() {
+    const page = currentPage();
+    if (isLive(page)) return;
+    pushHistory();
+    let n = 1;
+    while (doc.pages[pageId].plates[`custom.${n}`]) n += 1;
+    doc.pages[pageId].plates[`custom.${n}`] = {
+      x: 322, y: 165, w: 200, h: 60,
+      label: `Плашка ${n}`,
+      text: ""
+    };
+    saveDocNow();
+    render();
+    select(`custom.${n}`);
+    toast("Плашка добавлена");
+  }
+
+  function duplicatePlate() {
+    if (!selectedId) return;
+    const page = currentPage();
+    if (isLive(page)) return;
+    const src = doc.pages[pageId].plates[selectedId];
+    if (!src) return;
+    pushHistory();
+    let n = 1;
+    while (doc.pages[pageId].plates[`custom.copy${n}`]) n += 1;
+    const id = `custom.copy${n}`;
+    doc.pages[pageId].plates[id] = {
+      x: clamp(src.x + 12, 0, REF.w - src.w),
+      y: clamp(src.y + 12, 0, REF.h - src.h),
+      w: src.w, h: src.h,
+      label: `${src.label} (копия)`,
+      text: src.text || ""
+    };
+    saveDocNow();
+    render();
+    select(id);
+  }
+
+  function deletePlate() {
+    if (!selectedId) return;
+    const page = currentPage();
+    if (isLive(page)) return;
+    if (!window.confirm("Удалить эту плашку со страницы?")) return;
+    pushHistory();
+    delete doc.pages[pageId].plates[selectedId];
+    selectedId = null;
+    saveDocNow();
+    render();
+  }
+
+  /* ---------------- live game ---------------- */
+
+  function applyLayoutToGame() {
+    if (!gameWin || !isLive(currentPage())) return;
+    for (const el of activeElements()) {
+      try {
+        const rect = layout.elements[el.id];
+        if (rect) {
+          gameWin.__uiSetRect(el.id, rect.x, rect.y, rect.w, rect.h);
+        } else if (typeof gameWin.__uiReset === "function") {
+          gameWin.__uiReset(el.id);
+          if (el.baseRect) el.rect = { ...el.baseRect };
+        }
+      } catch (error) {
+        console.warn("Не удалось применить раскладку", error);
+      }
+    }
+  }
+
+  function refreshFromGameSoon(delay = 420) {
+    setTimeout(() => {
+      if (ready && !drag) readFromGame();
+    }, delay);
+  }
+
+  function mergeScene(list) {
+    const next = [];
+    const previous = new Map(sceneElements.map((el) => [el.id, el]));
+    for (const raw of list) {
+      if (!raw || !raw.id) continue;
+      const rect = normalizeRect(raw.rect);
+      if (!rect) continue;
+      const id = String(raw.id);
+      const old = previous.get(id);
+      const overridden = Boolean(layout.elements[id]);
+      const suppressed = suppressedSeed.has(id);
+      next.push({
+        id,
+        label: String(raw.label || id),
+        group: String(raw.group || id.split(".")[0] || "lobby"),
+        rect: overridden
+          ? { ...layout.elements[id] }
+          : (suppressed && old && old.baseRect ? { ...old.baseRect } : rect),
+        baseRect: old && old.baseRect ? old.baseRect : (overridden ? null : rect)
+      });
+    }
+    sceneElements = next;
+  }
+
+  function readFromGame() {
+    if (!gameWin) return false;
+    try {
+      const raw = gameWin.__uiLayoutElements;
+      let parsed = raw;
+      if (typeof raw === "string") parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return false;
+      if (drag) return true;
+      mergeScene(parsed);
+      render();
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function seedFromGameLayout(win) {
+    if (!win) return false;
+    try {
+      const all = win.__uiLayoutAll;
+      if (!all || typeof all !== "object") return false;
+      let changed = false;
+      for (const [id, raw] of Object.entries(all)) {
+        if (layout.elements[id]) continue;
+        if (suppressedSeed.has(id)) continue;
+        const rect = normalizeRect(raw);
+        if (rect) {
+          layout.elements[id] = rect;
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveLayoutNow();
+        render();
+      }
+      return changed;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  /* ---------------- iframe ---------------- */
+
+  function buildSrc() {
+    const page = currentPage();
+    const params = new URLSearchParams();
+    if (mode === "mobile") params.set("mobile", "1");
+    params.set("edit", "1");
+    if (page.autoplay) params.set("autoplay", "1");
+    if (page.view) params.set("view", page.view);
+    params.set("_", String(Date.now()));
+    return `index.html?${params.toString()}`;
+  }
+
+  function setStatus(kind, text) {
+    statusEl.className = `status ${kind}`;
+    statusTextEl.textContent = text;
+  }
+
+  function onIframeKeydown(event) {
+    const modifier = event.ctrlKey || event.metaKey;
+    if (!modifier) return;
+    const key = String(event.key || "").toLowerCase();
+    const code = String(event.code || "");
+    const isUndo = key === "z" || code === "KeyZ";
+    const isRedo = key === "y" || code === "KeyY";
+    if (isUndo) {
+      event.preventDefault();
+      if (event.shiftKey) redo(); else undo();
+    } else if (isRedo) {
+      event.preventDefault();
+      redo();
+    }
+  }
+
+  function startPolling() {
+    const token = ++loadToken;
+    clearTimeout(pollTimer);
+    clearInterval(liveTimer);
+    gameWin = null;
+    ready = false;
+    sceneElements = [];
+    selectedId = null;
+    render();
+    setStatus("loading", "Загрузка игры…");
+    const started = Date.now();
+
+    const poll = () => {
+      if (token !== loadToken) return;
+      try {
+        const win = frame.contentWindow;
+        const api = win && win.__uiLayoutReady === true && typeof win.__uiSetRect === "function";
+        if (api) {
+          let parsed = null;
+          try {
+            const raw = win.__uiLayoutElements;
+            parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+          } catch (error) {
+            parsed = null;
+          }
+          const page = currentPage();
+          const hasElements = Array.isArray(parsed) && parsed.some((el) => (el.group || "lobby") === page.group);
+          if (hasElements || Date.now() - started > 6000) {
+            gameWin = win;
+            ready = true;
+            try { win.addEventListener("keydown", onIframeKeydown, true); } catch (error) { /* ignore */ }
+            readFromGame();
+            seedFromGameLayout(win);
+            render();
+            setStatus("ok", `${currentPage().label} · готово`);
+            clearInterval(liveTimer);
+            liveTimer = setInterval(() => {
+              if (!ready || drag) return;
+              readFromGame();
+              seedFromGameLayout(gameWin);
+            }, 1600);
+            return;
+          }
+        }
+      } catch (error) {
+        /* iframe is navigating */
+      }
+      const elapsed = Date.now() - started;
+      let percent = 0;
+      try {
+        const docIframe = frame.contentDocument;
+        const progress = docIframe ? docIframe.getElementById("status-progress") : null;
+        if (progress && Number(progress.max) > 0 && Number(progress.value) > 0) {
+          percent = Math.round((Number(progress.value) / Number(progress.max)) * 100);
+        }
+      } catch (error) {
+        /* iframe is navigating */
+      }
+      if (percent > 0 && percent < 100) {
+        setStatus("loading", `Загрузка игры… ${percent}%`);
+      } else if (elapsed < 180000) {
+        setStatus("loading", `Запуск игры… ${Math.round(elapsed / 1000)} с`);
+      } else {
+        setStatus("error", "Игра долго не отвечает — проверь сеть или нажми «Перезагрузить игру»");
+      }
+      pollTimer = setTimeout(poll, 350);
+    };
+
+    pollTimer = setTimeout(poll, 350);
+  }
+
+  function reloadGame() {
+    frame.src = buildSrc();
+    startPolling();
+  }
+
+  function showStaticPage() {
+    clearTimeout(pollTimer);
+    clearInterval(liveTimer);
+    gameWin = null;
+    ready = true;
+    sceneElements = [];
+    frame.src = "about:blank";
+    frame.style.display = "none";
+    bgEl.style.display = "block";
+    const page = currentPage();
+    const src = pageBg(page);
+    if (src) {
+      bgEl.src = src;
+      bgEl.style.visibility = "visible";
+    } else {
+      bgEl.removeAttribute("src");
+      bgEl.style.visibility = "hidden";
+    }
+    bgEl.style.opacity = String(Number(bgOpacity.value) / 100);
+    applyDeviceSize();
+    setStatus("ok", `${page.label} · готово`);
+    render();
+  }
+
+  function showLivePage() {
+    bgEl.style.display = "none";
+    frame.style.display = "block";
+    applyDeviceSize();
+    reloadGame();
+  }
+
+  /* ---------------- applying rects ---------------- */
+
+  function pushRect(id, rect) {
+    if (!gameWin) return;
+    try {
+      if (typeof gameWin.__uiSetRect === "function") {
+        gameWin.__uiSetRect(id, rect.x, rect.y, rect.w, rect.h);
+      }
+    } catch (error) {
+      console.warn("Не удалось применить элемент", error);
+    }
+  }
+
+  /* ---------------- geometry ---------------- */
+
+  function deviceMetrics() {
+    const base = mode === "mobile" ? { w: 960, h: 540 } : { w: 1280, h: 720 };
+    const contentScale = Math.min(device.w / base.w, device.h / base.h);
+    const viewportW = device.w / contentScale;
+    const viewportH = device.h / contentScale;
+    const uiScale = Math.min(viewportW / REF.w, viewportH / REF.h);
+    return { contentScale, viewportW, viewportH, uiScale };
+  }
+
+  function actualRect(rect) {
+    if (isWebLive()) {
+      const webScale = Math.min(device.w / REF_WEB.w, device.h / REF_WEB.h);
+      return {
+        x: rect.x * webScale,
+        y: rect.y * webScale,
+        w: rect.w * webScale,
+        h: rect.h * webScale
+      };
+    }
+    const m = deviceMetrics();
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    let ax;
+    let ox;
+    if (cx < REF.w / 3) {
+      ax = 0;
+      ox = rect.x;
+    } else if (cx > REF.w * 2 / 3) {
+      ax = m.viewportW;
+      ox = rect.x - REF.w;
+    } else {
+      ax = m.viewportW / 2;
+      ox = rect.x - REF.w / 2;
+    }
+    let ay;
+    let oy;
+    if (cy < REF.h / 3) {
+      ay = 0;
+      oy = rect.y;
+    } else if (cy > REF.h * 2 / 3) {
+      ay = m.viewportH;
+      oy = rect.y - REF.h;
+    } else {
+      ay = m.viewportH / 2;
+      oy = rect.y - REF.h / 2;
+    }
+    return {
+      x: (ax + ox * m.uiScale) * m.contentScale,
+      y: (ay + oy * m.uiScale) * m.contentScale,
+      w: rect.w * m.uiScale * m.contentScale,
+      h: rect.h * m.uiScale * m.contentScale
+    };
+  }
+
+  function applyDeviceSize() {
+    stage.style.width = `${device.w}px`;
+    stage.style.height = `${device.h}px`;
+    fitStage();
+    render();
+  }
+
+  function fitStage() {
+    const pad = 26;
+    const width = Math.max(200, stageWrap.clientWidth - pad);
+    const height = Math.max(140, stageWrap.clientHeight - pad);
+    fitScale = Math.min(width / device.w, height / device.h, 1);
+    stage.style.transform = `scale(${fitScale})`;
+    const left = Math.max(pad / 2, (stageWrap.clientWidth - device.w * fitScale) / 2);
+    const top = Math.max(pad / 2, (stageWrap.clientHeight - device.h * fitScale) / 2 - 6);
+    stage.style.left = `${left}px`;
+    stage.style.top = `${top}px`;
+    caption.textContent = `${currentPage().label} · ${device.w} × ${device.h}${isLive(currentPage()) ? " · живая игра" : ""}`;
+    brandSub.textContent = `редактор экранов · ${mode === "mobile" ? "мобильная" : "веб"} · ${device.w} × ${device.h}`;
+  }
+
+  /* ---------------- rendering ---------------- */
+
+  function updateCounts() {
+    const page = currentPage();
+    const active = activeElements();
+    if (isLive(page)) {
+      const changed = active.filter((el) => layout.elements[el.id]).length;
+      countEl.textContent = active.length ? `${active.length} · изменено ${changed}` : "—";
+    } else {
+      const changed = active.filter((el) => {
+        if (!el.baseRect) return true;
+        const r = el.rect;
+        return r.x !== el.baseRect.x || r.y !== el.baseRect.y || r.w !== el.baseRect.w || r.h !== el.baseRect.h;
+      }).length;
+      countEl.textContent = active.length ? `${active.length} · изменено ${changed}` : "—";
+    }
+  }
+
+  function render() {
+    renderPages();
+    renderChips();
+    renderList();
+    renderBoxes();
+    updateProps();
+    updateCounts();
+    updateDownloadLabel();
+    fitStage();
+  }
+
+  function updateDownloadLabel() {
+    const button = document.getElementById("download");
+    button.textContent = isWebLive() ? "Скачать ui_layout_web.json" : "Скачать ui_layout.json";
+  }
+
+  function renderChips() {
+    plateChips.innerHTML = "";
+    const active = activeElements();
+    for (const el of active) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "chip";
+      chip.dataset.id = el.id;
+      if (el.id === selectedId) chip.classList.add("selected");
+      chip.textContent = el.label;
+      chip.title = el.id;
+      chip.addEventListener("click", () => select(el.id));
+      plateChips.appendChild(chip);
+    }
+  }
+
+  function pageEdited(def) {
+    if (def.kind === "live") return false;
+    const saved = (doc.pages[def.id] && doc.pages[def.id].plates) || {};
+    for (const [id, p] of Object.entries(saved)) {
+      const base = (def.defaults || {})[id];
+      if (!base) return true;
+      if (p.x !== base.x || p.y !== base.y || p.w !== base.w || p.h !== base.h) return true;
+    }
+    return false;
+  }
+
+  function renderPages() {
+    pageListEl.innerHTML = "";
+    let section = "";
+    for (const def of PAGE_DEFS) {
+      if (def.section !== section) {
+        section = def.section;
+        const head = document.createElement("div");
+        head.className = "pagegroup";
+        head.textContent = section;
+        pageListEl.appendChild(head);
+      }
+      const row = document.createElement("div");
+      row.className = "pageitem";
+      if (def.id === pageId) row.classList.add("active");
+      if (pageEdited(def)) row.classList.add("edited");
+      row.dataset.page = def.id;
+      const plates = def.kind === "live"
+        ? Object.keys(layout.elements).filter((id) => id.startsWith(def.prefix)).length
+        : Object.keys((doc.pages[def.id] && doc.pages[def.id].plates) || {}).length;
+      row.innerHTML = `<span class="pdot"></span><span class="pname"></span><span class="pcount"></span>`;
+      row.querySelector(".pname").textContent = def.label;
+      row.querySelector(".pcount").textContent = plates ? String(plates) : "";
+      row.addEventListener("click", () => selectPage(def.id));
+      pageListEl.appendChild(row);
+    }
+  }
+
+  function renderList() {
+    listEl.innerHTML = "";
+    const page = currentPage();
+    const active = activeElements();
+    if (!active.length) {
+      const empty = document.createElement("div");
+      empty.className = "props-empty";
+      if (isLive(page)) {
+        if (!ready) {
+          empty.textContent = "Ждём загрузку игры…";
+        } else if (mode !== "mobile") {
+          empty.textContent = "В веб-версии игра не отдаёт элементы раскладки: редактор двигает только мобильную раскладку. Переключи «Версия → Мобильная» или выбери статичную страницу, чтобы проверить её на веб-экране.";
+        } else {
+          empty.textContent = "В этой сцене нет элементов.";
+        }
+      } else {
+        empty.textContent = "Нажми «+ плашка», чтобы добавить элемент.";
+      }
+      listEl.appendChild(empty);
+      return;
+    }
+    for (const el of active) {
+      const row = document.createElement("div");
+      row.className = "item";
+      row.dataset.id = el.id;
+      if (el.id === selectedId) row.classList.add("selected");
+      if (isLive(page) ? layout.elements[el.id] : (el.baseRect && (el.rect.x !== el.baseRect.x || el.rect.y !== el.baseRect.y || el.rect.w !== el.baseRect.w || el.rect.h !== el.baseRect.h))) {
+        row.classList.add("edited");
+      }
+      row.title = el.id;
+      row.innerHTML = `<span class="mark"></span><span class="name"></span><span class="coords"></span>`;
+      row.querySelector(".name").textContent = el.label;
+      row.querySelector(".coords").textContent = coordsText(effectiveRect(el));
+      row.addEventListener("click", () => select(el.id));
+      listEl.appendChild(row);
+    }
+  }
+
+  function coordsText(rect) {
+    return `${round(rect.x)}, ${round(rect.y)} · ${round(rect.w)}×${round(rect.h)}`;
+  }
+
+  function renderBoxes() {
+    const seen = new Set();
+    const page = currentPage();
+    if (isLive(page) && !ready) {
+      for (const [id, box] of boxEls) {
+        box.remove();
+        boxEls.delete(id);
+      }
+      return;
+    }
+    for (const el of activeElements()) {
+      seen.add(el.id);
+      let box = boxEls.get(el.id);
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "box";
+        box.dataset.id = el.id;
+        box.innerHTML = `
+          <span class="tag"></span>
+          <span class="boxtext"></span>
+          <span class="handle" data-handle="nw"></span>
+          <span class="handle" data-handle="n"></span>
+          <span class="handle" data-handle="ne"></span>
+          <span class="handle" data-handle="e"></span>
+          <span class="handle" data-handle="se"></span>
+          <span class="handle" data-handle="s"></span>
+          <span class="handle" data-handle="sw"></span>
+          <span class="handle" data-handle="w"></span>
+        `;
+        overlay.appendChild(box);
+        boxEls.set(el.id, box);
+      }
+      box.querySelector(".tag").textContent = el.label;
+      box.querySelector(".boxtext").textContent = el.text || "";
+      updateBox(el.id);
+    }
+    for (const [id, box] of boxEls) {
+      if (!seen.has(id)) {
+        box.remove();
+        boxEls.delete(id);
+      }
+    }
+  }
+
+  function updateBox(id) {
+    const el = findElement(id);
+    const box = boxEls.get(id);
+    if (!el || !box) return;
+    const rect = effectiveRect(el);
+    const real = actualRect(rect);
+    box.style.left = `${real.x}px`;
+    box.style.top = `${real.y}px`;
+    box.style.width = `${real.w}px`;
+    box.style.height = `${real.h}px`;
+    box.classList.toggle("selected", id === selectedId);
+    box.classList.toggle("plate", !isLive(currentPage()));
+    const edited = isLive(currentPage())
+      ? Boolean(layout.elements[id])
+      : Boolean(el.baseRect && (rect.x !== el.baseRect.x || rect.y !== el.baseRect.y || rect.w !== el.baseRect.w || rect.h !== el.baseRect.h));
+    box.classList.toggle("edited", edited);
+    box.style.zIndex = id === selectedId ? "20" : "5";
+  }
+
+  function updateListItem(id) {
+    const row = listEl.querySelector(`.item[data-id="${cssEscape(id)}"]`);
+    const el = findElement(id);
+    if (!row || !el) return;
+    row.querySelector(".coords").textContent = coordsText(effectiveRect(el));
+    row.classList.toggle("selected", id === selectedId);
+  }
+
+  function cssEscape(value) {
+    if (window.CSS && CSS.escape) return CSS.escape(value);
+    return String(value).replace(/["\\]/g, "\\$&");
+  }
+
+  function select(id) {
+    selectedId = id;
+    for (const [boxId, box] of boxEls) {
+      box.classList.toggle("selected", boxId === id);
+      box.style.zIndex = boxId === id ? "20" : "5";
+    }
+    for (const row of listEl.querySelectorAll(".item")) {
+      row.classList.toggle("selected", row.dataset.id === id);
+    }
+    for (const chip of plateChips.querySelectorAll(".chip")) {
+      chip.classList.toggle("selected", chip.dataset.id === id);
+    }
+    updateProps();
+  }
+
+  function updateProps() {
+    const el = selectedId ? findElement(selectedId) : null;
+    const page = currentPage();
+    if (!el) {
+      propsName.textContent = "Элемент не выбран";
+      propsId.textContent = "—";
+      propsEmpty.style.display = "";
+      propsFields.style.display = "none";
+      return;
+    }
+    const rect = effectiveRect(el);
+    propsName.textContent = el.label;
+    propsId.textContent = el.id;
+    propsEmpty.style.display = "none";
+    propsFields.style.display = "";
+    if (document.activeElement !== inputX) inputX.value = String(round(rect.x));
+    if (document.activeElement !== inputY) inputY.value = String(round(rect.y));
+    if (document.activeElement !== inputW) inputW.value = String(round(rect.w));
+    if (document.activeElement !== inputH) inputH.value = String(round(rect.h));
+    if (document.activeElement !== inputLabel) inputLabel.value = el.label || "";
+    if (document.activeElement !== inputText) inputText.value = el.text || "";
+    inputLabel.disabled = isLive(page);
+    inputText.disabled = isLive(page);
+    const real = actualRect(rect);
+    actualRectEl.textContent = `на экране ${device.w}×${device.h}: ${round(real.x)}, ${round(real.y)} · ${round(real.w)}×${round(real.h)}`;
+    if (isLive(page)) {
+      resetOne.disabled = !layout.elements[el.id];
+    } else {
+      resetOne.disabled = !el.baseRect && !doc.pages[pageId].plates[el.id];
+    }
+    duplicateOne.hidden = isLive(page);
+    deleteOne.hidden = isLive(page);
+  }
+
+  function applyFields() {
+    if (!selectedId) return;
+    const el = findElement(selectedId);
+    if (!el) return;
+    const x = Number(inputX.value);
+    const y = Number(inputY.value);
+    const w = Number(inputW.value);
+    const h = Number(inputH.value);
+    if (![x, y, w, h].every(Number.isFinite)) {
+      updateProps();
+      return;
+    }
+    const current = effectiveRect(el);
+    if (x === current.x && y === current.y && w === current.w && h === current.h) {
+      applyTextFields();
+      return;
+    }
+    pushHistory();
+    setRect(selectedId, { x, y, w, h });
+    applyTextFields();
+    updateProps();
+  }
+
+  function applyTextFields() {
+    if (!selectedId) return;
+    const page = currentPage();
+    if (isLive(page)) return;
+    const saved = doc.pages[pageId].plates[selectedId];
+    if (!saved) return;
+    const label = inputLabel.value.trim() || saved.label;
+    const text = inputText.value;
+    if (saved.label === label && saved.text === text) return;
+    saved.label = label;
+    saved.text = text;
+    saveDocSoon();
+    renderList();
+    renderBoxes();
+    updateProps();
+  }
+
+  /* ---------------- drag ---------------- */
+
+  function authoredFactor() {
+    if (isWebLive()) {
+      const webScale = Math.min(device.w / REF_WEB.w, device.h / REF_WEB.h);
+      return Math.max(0.0001, fitScale * webScale);
+    }
+    const m = deviceMetrics();
+    return Math.max(0.0001, fitScale * m.contentScale * m.uiScale);
+  }
+
+  function snapTargetsX(excludeId) {
+    const ref = activeRef();
+    const values = [0, ref.w / 2, ref.w];
+    for (const el of activeElements()) {
+      if (el.id === excludeId) continue;
+      const r = effectiveRect(el);
+      values.push(r.x, r.x + r.w / 2, r.x + r.w);
+    }
+    return values;
+  }
+
+  function snapTargetsY(excludeId) {
+    const ref = activeRef();
+    const values = [0, ref.h / 2, ref.h];
+    for (const el of activeElements()) {
+      if (el.id === excludeId) continue;
+      const r = effectiveRect(el);
+      values.push(r.y, r.y + r.h / 2, r.y + r.h);
+    }
+    return values;
+  }
+
+  function snap(value, targets) {
+    let best = value;
+    let bestDistance = SNAP_PX + 1;
+    for (const target of targets) {
+      const distance = Math.abs(value - target);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = target;
+      }
+    }
+    return best;
+  }
+
+  function snapMove(rect, targetsX, targetsY) {
+    const left = snap(rect.x, targetsX);
+    const right = snap(rect.x + rect.w, targetsX) - rect.w;
+    const x = Math.abs(left - rect.x) <= Math.abs(right - rect.x) ? left : right;
+    const top = snap(rect.y, targetsY);
+    const bottom = snap(rect.y + rect.h, targetsY) - rect.h;
+    const y = Math.abs(top - rect.y) <= Math.abs(bottom - rect.y) ? top : bottom;
+    return { ...rect, x, y };
+  }
+
+  function snapResize(rect, handle, dx, dy, targetsX, targetsY) {
+    const ref = activeRef();
+    let x = rect.x;
+    let y = rect.y;
+    let right = rect.x + rect.w;
+    let bottom = rect.y + rect.h;
+    if (handle.includes("e")) right += dx;
+    if (handle.includes("w")) x += dx;
+    if (handle.includes("s")) bottom += dy;
+    if (handle.includes("n")) y += dy;
+
+    if (handle.includes("e")) right = snap(right, targetsX);
+    if (handle.includes("w")) x = snap(x, targetsX);
+    if (handle.includes("s")) bottom = snap(bottom, targetsY);
+    if (handle.includes("n")) y = snap(y, targetsY);
+
+    if (handle.includes("w")) x = Math.min(x, right - MIN_SIZE);
+    if (handle.includes("n")) y = Math.min(y, bottom - MIN_SIZE);
+    x = clamp(x, 0, ref.w - MIN_SIZE);
+    y = clamp(y, 0, ref.h - MIN_SIZE);
+    right = clamp(right, x + MIN_SIZE, ref.w);
+    bottom = clamp(bottom, y + MIN_SIZE, ref.h);
+    return { x, y, w: right - x, h: bottom - y };
+  }
+
+  overlay.addEventListener("pointerdown", (event) => {
+    const box = event.target.closest(".box");
+    if (!box) return;
+    const id = box.dataset.id;
+    const el = findElement(id);
+    if (!el) return;
+    event.preventDefault();
+    select(id);
+    const handle = event.target.closest(".handle");
+    drag = {
+      id,
+      pointerId: event.pointerId,
+      mode: handle ? "resize" : "move",
+      handle: handle ? handle.dataset.handle : "",
+      startX: event.clientX,
+      startY: event.clientY,
+      rect: effectiveRect(el),
+      historyPushed: false
+    };
+    try { event.target.setPointerCapture(event.pointerId); } catch (error) { /* ignore */ }
+  });
+
+  window.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.preventDefault();
+    const factor = authoredFactor();
+    const dx = (event.clientX - drag.startX) / factor;
+    const dy = (event.clientY - drag.startY) / factor;
+    let next = { ...drag.rect };
+    if (drag.mode === "move") {
+      next.x += dx;
+      next.y += dy;
+      next = snapMove(next, snapTargetsX(drag.id), snapTargetsY(drag.id));
+      next.x = clamp(next.x, 0, REF.w - next.w);
+      next.y = clamp(next.y, 0, REF.h - next.h);
+    } else {
+      next = snapResize(drag.rect, drag.handle, dx, dy, snapTargetsX(drag.id), snapTargetsY(drag.id));
+    }
+    if (!drag.historyPushed) {
+      pushHistory();
+      drag.historyPushed = true;
+    }
+    setRect(drag.id, next);
+  });
+
+  function endDrag(event) {
+    if (!drag || (event && event.pointerId !== drag.pointerId)) return;
+    drag = null;
+    saveAllNow();
+    render();
+  }
+
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+  window.addEventListener("blur", () => endDrag(null));
+
+  /* ---------------- toast ---------------- */
+
+  function toast(message) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+  }
+
+  /* ---------------- page / device switching ---------------- */
+
+  function selectPage(id) {
+    if (pageId === id) return;
+    pageId = id;
+    selectedId = null;
+    const page = currentPage();
+    renderPages();
+    pageBar.classList.toggle("show", !isLive(page));
+    addPlateButton.hidden = isLive(page);
+    bgEl.style.visibility = "hidden";
+    bgEl.removeAttribute("src");
+    if (isLive(page)) {
+      showLivePage();
+    } else {
+      showStaticPage();
+    }
+    saveView();
+  }
+
+  function rebuildDeviceOptions() {
+    deviceSelect.innerHTML = "";
+    for (const preset of DEVICES[mode]) {
+      const option = document.createElement("option");
+      option.value = preset.id;
+      option.textContent = preset.label;
+      deviceSelect.appendChild(option);
+    }
+    const custom = document.createElement("option");
+    custom.value = "custom";
+    custom.textContent = "Свой размер…";
+    deviceSelect.appendChild(custom);
+
+    const presets = DEVICES[mode];
+    const match = presets.find((p) => p.w === device.w && p.h === device.h);
+    deviceSelect.value = match ? match.id : "custom";
+    customSize.classList.toggle("show", deviceSelect.value === "custom");
+    customW.value = String(device.w);
+    customH.value = String(device.h);
+  }
+
+  function applyPreset(value) {
+    if (value === "custom") {
+      customSize.classList.add("show");
+      const w = clamp(Number(customW.value) || device.w, 320, 3840);
+      const h = clamp(Number(customH.value) || device.h, 240, 2160);
+      device = { id: "custom", w: round(w), h: round(h) };
+    } else {
+      const preset = DEVICES[mode].find((p) => p.id === value);
+      if (!preset) return;
+      customSize.classList.remove("show");
+      device = { id: preset.id, w: preset.w, h: preset.h };
+    }
+    applyDeviceSize();
+    if (isLive(currentPage())) reloadGame();
+    saveView();
+  }
+
+  function setMode(next) {
+    if (mode === next) return;
+    mode = next;
+    layout = layouts[mode];
+    const preset = DEVICES[mode][0];
+    device = { id: preset.id, w: preset.w, h: preset.h };
+    rebuildDeviceOptions();
+    applyDeviceSize();
+    if (isLive(currentPage())) reloadGame();
+    else render();
+    saveView();
+  }
+
+  /* ---------------- buttons ---------------- */
+
+  modeSelect.addEventListener("change", () => setMode(modeSelect.value));
+  deviceSelect.addEventListener("change", () => applyPreset(deviceSelect.value));
+  [customW, customH].forEach((input) => {
+    input.addEventListener("change", () => {
+      if (deviceSelect.value !== "custom") return;
+      applyPreset("custom");
+    });
+    input.addEventListener("keydown", (event) => event.stopPropagation());
+  });
+
+  function switchTo(delta) {
+    const index = PAGE_DEFS.findIndex((p) => p.id === pageId);
+    const next = clamp(index + delta, 0, PAGE_DEFS.length - 1);
+    if (next !== index) selectPage(PAGE_DEFS[next].id);
+  }
+
+  inputX.addEventListener("change", applyFields);
+  inputY.addEventListener("change", applyFields);
+  inputW.addEventListener("change", applyFields);
+  inputH.addEventListener("change", applyFields);
+  [inputX, inputY, inputW, inputH].forEach((input) => {
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        input.blur();
+        applyFields();
+      }
+      event.stopPropagation();
+    });
+  });
+  inputLabel.addEventListener("change", applyTextFields);
+  inputText.addEventListener("change", applyTextFields);
+  [inputLabel, inputText].forEach((input) => {
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        input.blur();
+        applyTextFields();
+      }
+      event.stopPropagation();
+    });
+  });
+
+  resetOne.addEventListener("click", () => { if (selectedId) resetElement(selectedId); });
+  duplicateOne.addEventListener("click", duplicatePlate);
+  deleteOne.addEventListener("click", deletePlate);
+  addPlateButton.addEventListener("click", addPlate);
+
+  undoButton.addEventListener("click", undo);
+  redoButton.addEventListener("click", redo);
+
+  document.getElementById("downloadScreens").addEventListener("click", () => {
+    saveAllNow();
+    const blob = new Blob([screensJson()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "screens_layout.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast("screens_layout.json скачан");
+  });
+
+  document.getElementById("download").addEventListener("click", () => {
+    saveLayoutNow();
+    const fileName = isWebLive() ? "ui_layout_web.json" : "ui_layout.json";
+    const blob = new Blob([layoutJson()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast(`${fileName} скачан`);
+  });
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    const text = screensJson();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast("JSON скопирован в буфер");
+    } catch (error) {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        toast("JSON скопирован в буфер");
+      } catch (copyError) {
+        toast("Браузер не дал скопировать — скачай файл");
+      }
+      area.remove();
+    }
+  });
+
+  function rectFromAny(raw) {
+    if (Array.isArray(raw) && raw.length >= 4) {
+      return normalizeRect({ x: raw[0], y: raw[1], w: raw[2], h: raw[3] });
+    }
+    return normalizeRect(raw);
+  }
+
+  function mergeImportedLayout(text) {
+    const data = parseJson(text);
+    if (!data || typeof data !== "object") {
+      toast("Это не JSON раскладки");
+      return 0;
+    }
+    let applied = 0;
+    pushHistory();
+
+    if (data.pages && typeof data.pages === "object") {
+      for (const [pid, page] of Object.entries(data.pages)) {
+        const def = PAGE_DEFS.find((p) => p.id === pid);
+        if (!def) continue;
+        const plates = (page && page.plates) || {};
+        if (def.kind === "live") {
+          for (const [eid, raw] of Object.entries(plates)) {
+            const rect = rectFromAny(raw);
+            if (rect) {
+              layout.elements[eid] = rect;
+              applied += 1;
+            }
+          }
+          continue;
+        }
+        if (!doc.pages[pid]) doc.pages[pid] = { plates: {} };
+        if (page && typeof page.bg === "string") doc.pages[pid].bg = page.bg;
+        for (const [eid, raw] of Object.entries(plates)) {
+          const rect = rectFromAny(raw);
+          if (!rect) continue;
+          const prev = doc.pages[pid].plates[eid];
+          doc.pages[pid].plates[eid] = {
+            x: rect.x,
+            y: rect.y,
+            w: rect.w,
+            h: rect.h,
+            label: String((raw && raw.label) || (prev && prev.label) || eid),
+            text: String((raw && raw.text) || "")
+          };
+          applied += 1;
+        }
+      }
+    }
+
+    if (data.elements && typeof data.elements === "object") {
+      for (const [id, raw] of Object.entries(data.elements)) {
+        const rect = rectFromAny(raw);
+        if (rect) {
+          layout.elements[String(id)] = rect;
+          applied += 1;
+        }
+      }
+    }
+
+    if (!applied) {
+      toast("В файле нет плашек");
+      return 0;
+    }
+
+    saveAllNow();
+    render();
+    if (isLive(currentPage())) applyLayoutToGame();
+    toast(`Импортировано плашек: ${applied}`);
+    return applied;
+  }
+
+  document.getElementById("importJson").addEventListener("click", () => importFile.click());
+  importFile.addEventListener("change", () => {
+    const file = importFile.files && importFile.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      mergeImportedLayout(String(reader.result || ""));
+      importFile.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  });
+
+  document.getElementById("reload").addEventListener("click", () => {
+    if (!isLive(currentPage())) {
+      toast("Это статичная страница — игра не нужна");
+      return;
+    }
+    toast("Перезагружаю игру…");
+    reloadGame();
+  });
+
+  document.getElementById("resetAll").addEventListener("click", () => {
+    if (!window.confirm("Сбросить все изменения? Игра вернётся к заводской раскладке, страницы — к исходным плашкам.")) return;
+    layouts = { mobile: emptyLayout(REF), web: emptyLayout(REF_WEB) };
+    layout = layouts[mode];
+    suppressedSeed.clear();
+    doc = buildDefaults();
+    try {
+      localStorage.removeItem(STORAGE_V1);
+      localStorage.removeItem(STORAGE_WEB);
+      localStorage.removeItem(STORAGE_V2);
+    } catch (error) { /* ignore */ }
+    selectedId = null;
+    bgOpacity.value = "100";
+    loadBakedLayout();
+    if (isLive(currentPage())) {
+      render();
+      reloadGame();
+    } else {
+      showStaticPage();
+    }
+    toast("Всё сброшено");
+  });
+
+  document.getElementById("resetView").addEventListener("click", () => {
+    fitStage();
+    toast("Экран вписан");
+  });
+
+  const bgFile = document.getElementById("bgFile");
+  document.getElementById("bgPick").addEventListener("click", () => bgFile.click());
+
+  function applyBgOpacity() {
+    bgEl.style.opacity = String(Number(bgOpacity.value) / 100);
+  }
+  bgOpacity.addEventListener("input", applyBgOpacity);
+
+  document.getElementById("bgClear").addEventListener("click", () => {
+    const page = currentPage();
+    if (isLive(page)) return;
+    pushHistory();
+    if (doc.pages[pageId]) delete doc.pages[pageId].bg;
+    const src = pageBg(page);
+    bgEl.src = src;
+    bgEl.style.visibility = src ? "visible" : "hidden";
+    applyBgOpacity();
+    saveDocNow();
+    toast("Стандартный фон страницы");
+  });
+
+  document.getElementById("bgNone").addEventListener("click", () => {
+    const page = currentPage();
+    if (isLive(page)) return;
+    pushHistory();
+    doc.pages[pageId].bg = "";
+    bgEl.removeAttribute("src");
+    bgEl.style.visibility = "hidden";
+    saveDocNow();
+    toast("Фон страницы убран");
+  });
+
+  bgFile.addEventListener("change", () => {
+    const file = bgFile.files && bgFile.files[0];
+    if (!file) return;
+    const page = currentPage();
+    if (isLive(page)) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 1600;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        pushHistory();
+        doc.pages[pageId].bg = dataUrl;
+        bgEl.src = dataUrl;
+        bgEl.style.visibility = "visible";
+        applyBgOpacity();
+        saveDocNow();
+        toast("Фон страницы обновлён");
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+    bgFile.value = "";
+  });
+
+  window.addEventListener("keydown", (event) => {
+    const modifier = event.ctrlKey || event.metaKey;
+    const target = event.target;
+    const inInput = Boolean(target && target.closest && target.closest("input, textarea, select"));
+    const key = String(event.key || "").toLowerCase();
+    const code = String(event.code || "");
+    const isUndo = key === "z" || code === "KeyZ";
+    const isRedo = key === "y" || code === "KeyY";
+    if (modifier && !inInput && isUndo) {
+      event.preventDefault();
+      if (event.shiftKey) redo(); else undo();
+      return;
+    }
+    if (modifier && !inInput && isRedo) {
+      event.preventDefault();
+      redo();
+      return;
+    }
+    if (event.key === "Escape") {
+      select(null);
+      return;
+    }
+    if (modifier && event.key === "ArrowLeft") {
+      event.preventDefault();
+      switchTo(-1);
+      return;
+    }
+    if (modifier && event.key === "ArrowRight") {
+      event.preventDefault();
+      switchTo(1);
+      return;
+    }
+    if (!selectedId || inInput) return;
+    const steps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (!steps[event.key]) return;
+    event.preventDefault();
+    const el = findElement(selectedId);
+    if (!el) return;
+    const step = event.shiftKey ? 10 : 1;
+    const rect = effectiveRect(el);
+    rect.x += steps[event.key][0] * step;
+    rect.y += steps[event.key][1] * step;
+    pushHistory();
+    setRect(selectedId, rect);
+  });
+
+  window.addEventListener("resize", fitStage);
+
+  window.addEventListener("beforeunload", saveAllNow);
+
+  /* ---------------- export ---------------- */
+
+  function layoutJson() {
+    const ref = activeRef();
+    const elements = {};
+    for (const id of Object.keys(layout.elements).sort()) elements[id] = layout.elements[id];
+    return JSON.stringify({
+      version: 1,
+      reference: { width: ref.w, height: ref.h },
+      elements
+    }, null, 2) + "\n";
+  }
+
+  function screensJson() {
+    const pages = {};
+    for (const def of PAGE_DEFS) {
+      if (def.kind === "static") {
+        const plates = (doc.pages[def.id] && doc.pages[def.id].plates) || {};
+        const out = {};
+        for (const id of Object.keys(plates).sort()) {
+          const p = plates[id];
+          out[id] = {
+            x: round(p.x), y: round(p.y), w: round(p.w), h: round(p.h),
+            label: p.label || id
+          };
+          if (p.text) out[id].text = p.text;
+        }
+        pages[def.id] = { label: def.label, bg: pageBg(def), plates: out };
+      } else {
+        const ids = Object.keys(layout.elements).filter((id) => id.startsWith(def.prefix)).sort();
+        const out = {};
+        for (const id of ids) out[id] = layout.elements[id];
+        pages[def.id] = { label: def.label, kind: "live", plates: out };
+      }
+    }
+    return JSON.stringify({
+      version: 2,
+      platform: mode,
+      reference: { width: REF.w, height: REF.h },
+      pages
+    }, null, 2) + "\n";
+  }
+
+  window.__uiEditorDebug = () => ({
+    mode,
+    device,
+    pageId,
+    ready,
+    hasWindow: Boolean(gameWin),
+    sceneCount: sceneElements.length,
+    groups: sceneElements.map((el) => `${el.group || "lobby"}:${el.id}`),
+    history: history.slice(),
+    future: future.slice(),
+    layout: clone(layout),
+    doc: clone(doc)
+  });
+
+  /* ---------------- boot ---------------- */
+
+  loadAll();
+  loadBakedLayout();
+  const savedView = parseJson(localStorage.getItem("three_skies_editor_view") || "");
+  if (savedView && typeof savedView === "object") {
+    if (savedView.mode === "mobile" || savedView.mode === "web") mode = savedView.mode;
+    if (savedView.pageId && PAGE_DEFS.some((p) => p.id === savedView.pageId)) pageId = savedView.pageId;
+    if (savedView.device && Number.isFinite(Number(savedView.device.w)) && Number.isFinite(Number(savedView.device.h))) {
+      device = {
+        id: String(savedView.device.id || "custom"),
+        w: round(clamp(Number(savedView.device.w), 320, 3840)),
+        h: round(clamp(Number(savedView.device.h), 240, 2160))
+      };
+    }
+  }
+  layout = layouts[mode];
+  rebuildDeviceOptions();
+  updateHistoryButtons();
+  pageBar.classList.toggle("show", !isLive(currentPage()));
+  addPlateButton.hidden = isLive(currentPage());
+  applyDeviceSize();
+  frame.addEventListener("load", () => {
+    if (ready) return;
+    startPolling();
+  });
+  if (isLive(currentPage())) {
+    frame.src = buildSrc();
+    startPolling();
+  } else {
+    showStaticPage();
+  }
+})();
+</script>
+</body>
+</html>

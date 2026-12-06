@@ -1,0 +1,42 @@
+# Godot 4 - Generated/imported files
+.godot/
+*.import
+*.import/
+
+# Export presets and configs
+export.cfg
+# export_presets.cfg is tracked: build settings are part of the project.
+
+# Build output
+build/
+*.tmp
+
+# Performance test reports
+perf_logs/
+
+# Viewer tool data
+tools/viewer/tuning.json
+tools/viewer/marks.json
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Backup
+*.bak
+
+# Local Godot editor state (optional, uncomment if needed)
+# user://
+
+# Local binaries and scratch tools
+server/*.exe
+tools/icon_picker/
+
+# Generated image sources (shop icons are processed into assets/ui/shop)
+generated_images/
+__pycache__/
+

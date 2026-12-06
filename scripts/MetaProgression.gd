@@ -1,0 +1,397 @@
+extends Node
+
+signal purchase_updated(success: bool, purchase_type: String, item_id: int, new_shards: int)
+signal profile_updated
+
+const MAX_CHARACTER_LEVEL := 15
+const STATS_PATH := "user://stats.cfg"
+const LOADOUT_PATH := "user://loadout.cfg"
+const META_PATH := "user://meta_save.cfg"
+const LEVEL_UP_SHARD_REWARDS: Dictionary = {
+	1: 50, 2: 75, 3: 100, 4: 125, 5: 150,
+	6: 175, 7: 200, 8: 225, 9: 250, 10: 300,
+	11: 325, 12: 350, 13: 375, 14: 400, 15: 450,
+}
+
+var sky_shards: int = 0
+var player_nickname: String = ""
+var player_id: int = 0
+var profile_loaded: bool = false
+var nickname_custom: bool = false
+var char_levels: Dictionary = {"warrior": 1, "mage": 1, "fairy": 1}
+var char_xps: Dictionary = {"warrior": 0, "mage": 0, "fairy": 0}
+var just_leveled_up: bool = false
+var just_leveled_up_character: String = ""
+var last_xp_gain := 0
+var last_xp_gain_character := ""
+var equipped_wing: int = 0
+var equipped_wings: Dictionary = {"warrior": 0, "mage": 0, "fairy": 0}
+var weapons_enabled: Dictionary = {"warrior": true, "mage": true, "fairy": true}
+var unlocked_wings: Array[int] = []
+var unlocked_weapons: Array[int] = []
+var pending_purchase_type := ""
+var pending_purchase_id := 0
+var pending_level_shards := 0
+var stats_all := {
+	"matches": 0, "wins": 0, "kills": 0, "deaths": 0,
+	"damage": 0, "shells": 0, "crystals": 0, "xp": 0, "shards": 0,
+}
+var stats_session := {
+	"matches": 0, "wins": 0, "kills": 0, "deaths": 0,
+	"damage": 0, "shells": 0, "crystals": 0, "xp": 0, "shards": 0,
+}
+var stats_last := {
+	"won": false, "place": 0, "kills": 0, "deaths": 0,
+	"damage": 0, "shells": 0, "crystals": 0, "xp": 0, "shards": 0,
+}
+
+
+func _ready() -> void:
+	_load_loadout()
+	_load_meta()
+	var stats_config := ConfigFile.new()
+	if stats_config.load(STATS_PATH) == OK:
+		for key in stats_all.keys():
+			stats_all[key] = int(stats_config.get_value("all", key, 0))
+	if not NetworkClient.registration_completed.is_connected(_on_registration_completed):
+		NetworkClient.registration_completed.connect(_on_registration_completed)
+	if not NetworkClient.profile_loaded.is_connected(_on_profile_loaded):
+		NetworkClient.profile_loaded.connect(_on_profile_loaded)
+	if not NetworkClient.purchase_completed.is_connected(_on_purchase_completed):
+		NetworkClient.purchase_completed.connect(_on_purchase_completed)
+	if not NetworkClient.match_reward_completed.is_connected(_on_match_reward_completed):
+		NetworkClient.match_reward_completed.connect(_on_match_reward_completed)
+
+
+func _load_meta() -> void:
+	var config := ConfigFile.new()
+	if config.load(META_PATH) != OK:
+		return
+	player_id = int(config.get_value("progression", "player_id", 0))
+	player_nickname = String(config.get_value("progression", "player_nickname", ""))
+	sky_shards = maxi(0, int(config.get_value("progression", "sky_shards", 0)))
+	var levels: Variant = config.get_value("progression", "char_levels", {})
+	if levels is Dictionary:
+		for key in char_levels.keys():
+			char_levels[key] = clampi(int(levels.get(key, 1)), 1, MAX_CHARACTER_LEVEL)
+	var xps: Variant = config.get_value("progression", "char_xps", {})
+	if xps is Dictionary:
+		for key in char_xps.keys():
+			char_xps[key] = maxi(0, int(xps.get(key, 0)))
+
+
+func _save_meta() -> void:
+	var config := ConfigFile.new()
+	config.set_value("progression", "player_id", player_id)
+	config.set_value("progression", "player_nickname", player_nickname)
+	config.set_value("progression", "sky_shards", sky_shards)
+	config.set_value("progression", "char_levels", char_levels)
+	config.set_value("progression", "char_xps", char_xps)
+	config.save(META_PATH)
+
+
+func reset_all() -> void:
+	player_id = 0
+	player_nickname = ""
+	profile_loaded = false
+	nickname_custom = false
+	sky_shards = 0
+	char_levels = {"warrior": 1, "mage": 1, "fairy": 1}
+	char_xps = {"warrior": 0, "mage": 0, "fairy": 0}
+	just_leveled_up = false
+	just_leveled_up_character = ""
+	equipped_wing = 0
+	equipped_wings = {"warrior": 0, "mage": 0, "fairy": 0}
+	unlocked_wings.clear()
+	unlocked_weapons.clear()
+	pending_purchase_type = ""
+	pending_purchase_id = 0
+	pending_level_shards = 0
+	stats_all = {
+		"matches": 0, "wins": 0, "kills": 0, "deaths": 0,
+		"damage": 0, "shells": 0, "crystals": 0, "xp": 0, "shards": 0,
+	}
+	stats_session = {
+		"matches": 0, "wins": 0, "kills": 0, "deaths": 0,
+		"damage": 0, "shells": 0, "crystals": 0, "xp": 0, "shards": 0,
+	}
+	stats_last = {
+		"won": false, "place": 0, "kills": 0, "deaths": 0,
+		"damage": 0, "shells": 0, "crystals": 0, "xp": 0, "shards": 0,
+	}
+	_save_loadout()
+
+
+func _load_loadout() -> void:
+	var config := ConfigFile.new()
+	if config.load(LOADOUT_PATH) != OK:
+		return
+	for key in equipped_wings.keys():
+		equipped_wings[key] = clampi(int(config.get_value("wings", String(key), 0)), 0, 4)
+	equipped_wing = clampi(int(config.get_value("wings", "last", 0)), 0, 4)
+	for key in weapons_enabled.keys():
+		weapons_enabled[key] = bool(config.get_value("weapons", String(key), true))
+
+
+func _save_loadout() -> void:
+	var config := ConfigFile.new()
+	for key in equipped_wings.keys():
+		config.set_value("wings", String(key), int(equipped_wings[key]))
+	config.set_value("wings", "last", equipped_wing)
+	for key in weapons_enabled.keys():
+		config.set_value("weapons", String(key), bool(weapons_enabled[key]))
+	config.save(LOADOUT_PATH)
+
+
+func is_weapon_enabled(character_key: String) -> bool:
+	return bool(weapons_enabled.get(character_key, true))
+
+
+func toggle_weapon(character_key: String) -> void:
+	if not weapons_enabled.has(character_key):
+		return
+	weapons_enabled[character_key] = not bool(weapons_enabled[character_key])
+	_save_loadout()
+
+
+func set_weapon_enabled(character_key: String, enabled: bool) -> void:
+	if not weapons_enabled.has(character_key):
+		return
+	weapons_enabled[character_key] = enabled
+	_save_loadout()
+
+
+func register_player(nickname: String) -> void:
+	var clean_nickname := nickname.strip_edges()
+	if player_id > 0 or clean_nickname.is_empty():
+		return
+	NetworkClient.register_player(clean_nickname)
+
+
+func load_profile(saved_player_id: int) -> void:
+	if saved_player_id <= 0:
+		return
+	player_id = saved_player_id
+	profile_loaded = false
+	NetworkClient.load_player_profile(player_id)
+
+
+func add_shards(shards_amount: int) -> void:
+	sky_shards += maxi(0, shards_amount)
+
+
+func grant_match_reward(amount: int) -> bool:
+	if amount <= 0 or player_id <= 0:
+		return false
+	NetworkClient.grant_match_reward(player_id, amount)
+	return true
+
+
+func _on_match_reward_completed(success: bool, _amount: int, new_shards: int) -> void:
+	# The server owns the balance: a failed request must not create shards.
+	if success:
+		sky_shards = maxi(0, new_shards)
+	profile_updated.emit()
+
+
+func get_xp_for_next_level(char_name: String) -> int:
+	if not char_levels.has(char_name):
+		return 1000
+	return int(char_levels[char_name]) * 1000
+
+
+func get_shard_reward_for_level(level: int) -> int:
+	return int(LEVEL_UP_SHARD_REWARDS.get(level, 0))
+
+
+func add_character_xp(char_name: String, amount: int) -> void:
+	if not char_levels.has(char_name) or amount <= 0:
+		return
+	last_xp_gain = amount
+	last_xp_gain_character = char_name
+	just_leveled_up = false
+	just_leveled_up_character = ""
+	if int(char_levels[char_name]) >= MAX_CHARACTER_LEVEL:
+		char_xps[char_name] = 0
+		return
+	char_xps[char_name] = int(char_xps[char_name]) + amount
+	var level_reward := 0
+	while int(char_levels[char_name]) < MAX_CHARACTER_LEVEL and int(char_xps[char_name]) >= get_xp_for_next_level(char_name):
+		char_xps[char_name] = int(char_xps[char_name]) - get_xp_for_next_level(char_name)
+		char_levels[char_name] = int(char_levels[char_name]) + 1
+		level_reward += int(LEVEL_UP_SHARD_REWARDS.get(int(char_levels[char_name]), 0))
+		just_leveled_up = true
+		just_leveled_up_character = char_name
+	if level_reward > 0:
+		if not grant_match_reward(level_reward):
+			pending_level_shards += level_reward
+	if int(char_levels[char_name]) >= MAX_CHARACTER_LEVEL:
+		char_xps[char_name] = 0
+	_save_meta()
+
+
+func consume_level_up_for(char_name: String) -> bool:
+	if not just_leveled_up or just_leveled_up_character != char_name:
+		return false
+	just_leveled_up = false
+	just_leveled_up_character = ""
+	return true
+
+
+func get_equipped_wing(character_key: String) -> int:
+	return clampi(int(equipped_wings.get(character_key, 0)), 0, 4)
+
+
+func equip_wing(wing_id: int, character_key: String) -> bool:
+	if not equipped_wings.has(character_key) or wing_id < 0 or wing_id > 4 or (wing_id > 0 and wing_id not in unlocked_wings):
+		return false
+	equipped_wings[character_key] = wing_id
+	equipped_wing = wing_id
+	_save_loadout()
+	return true
+
+
+func buy_wing(wing_id: int, cost: int) -> bool:
+	if wing_id < 1 or wing_id > 4 or cost <= 0 or wing_id in unlocked_wings:
+		return false
+	if player_id <= 0 or not profile_loaded or pending_purchase_type != "":
+		return false
+	pending_purchase_type = "wing"
+	pending_purchase_id = wing_id
+	NetworkClient.buy_wing_server(player_id, wing_id, cost)
+	return true
+
+
+func buy_weapon(weapon_id: int, cost: int) -> bool:
+	if weapon_id < 1 or weapon_id > 3 or cost <= 0 or weapon_id in unlocked_weapons:
+		return false
+	if player_id <= 0 or not profile_loaded or pending_purchase_type != "":
+		return false
+	pending_purchase_type = "weapon"
+	pending_purchase_id = weapon_id
+	NetworkClient.buy_weapon_server(player_id, weapon_id, cost)
+	return true
+
+
+func is_purchase_pending(purchase_type: String, item_id: int) -> bool:
+	return pending_purchase_type == purchase_type and pending_purchase_id == item_id
+
+
+func _on_registration_completed(success: bool, registered_player_id: int) -> void:
+	if not success or registered_player_id <= 0 or player_id > 0:
+		return
+	player_id = registered_player_id
+	load_profile(registered_player_id)
+
+
+func _on_profile_loaded(success: bool, loaded_player_id: int, server_shards: int, server_wings: Array, server_weapons: Array, server_nickname: String, server_nickname_custom: bool) -> void:
+	if loaded_player_id != player_id:
+		return
+	profile_loaded = success
+	if not success:
+		return
+	sky_shards = maxi(0, server_shards)
+	if not server_nickname.strip_edges().is_empty():
+		player_nickname = server_nickname.strip_edges()
+	nickname_custom = server_nickname_custom
+	unlocked_wings.clear()
+	unlocked_weapons.clear()
+	for wing_id in server_wings:
+		var parsed_wing_id := int(wing_id)
+		if parsed_wing_id >= 1 and parsed_wing_id <= 4 and parsed_wing_id not in unlocked_wings:
+			unlocked_wings.append(parsed_wing_id)
+	for weapon_id in server_weapons:
+		var parsed_weapon_id := int(weapon_id)
+		if parsed_weapon_id >= 1 and parsed_weapon_id <= 3 and parsed_weapon_id not in unlocked_weapons:
+			unlocked_weapons.append(parsed_weapon_id)
+	var loadout_changed := false
+	for key in equipped_wings.keys():
+		var equipped_id := int(equipped_wings[key])
+		if equipped_id > 0 and equipped_id not in unlocked_wings:
+			equipped_wings[key] = 0
+			loadout_changed = true
+	if equipped_wing > 0 and equipped_wing not in unlocked_wings:
+		equipped_wing = 0
+		loadout_changed = true
+	if loadout_changed:
+		_save_loadout()
+	if pending_level_shards > 0:
+		var pending := pending_level_shards
+		pending_level_shards = 0
+		grant_match_reward(pending)
+	_save_meta()
+	profile_updated.emit()
+
+
+func _on_purchase_completed(success: bool, purchase_type: String, item_id: int, new_shards: int) -> void:
+	if pending_purchase_type != purchase_type or pending_purchase_id != item_id:
+		return
+	pending_purchase_type = ""
+	pending_purchase_id = 0
+	if success:
+		sky_shards = maxi(0, new_shards)
+		if purchase_type == "wing":
+			if item_id not in unlocked_wings:
+				unlocked_wings.append(item_id)
+			for key in equipped_wings.keys():
+				equipped_wings[key] = item_id
+			equipped_wing = item_id
+			_save_loadout()
+		elif purchase_type == "weapon" and item_id not in unlocked_weapons:
+			unlocked_weapons.append(item_id)
+	purchase_updated.emit(success, purchase_type, item_id, sky_shards)
+
+
+func record_match_result(won: bool, place: int, match_stats: Dictionary, xp: int, shards: int) -> void:
+	var kills := int(match_stats.get("p_kills", 0))
+	var deaths := int(match_stats.get("p_deaths", 0))
+	var damage := int(match_stats.get("p_damage", 0))
+	var shells := int(match_stats.get("p_shells_destroyed", 0))
+	var crystals := int(match_stats.get("p_crystals", 0))
+	for stats in [stats_all, stats_session]:
+		stats["matches"] = int(stats["matches"]) + 1
+		if won:
+			stats["wins"] = int(stats["wins"]) + 1
+		stats["kills"] = int(stats["kills"]) + kills
+		stats["deaths"] = int(stats["deaths"]) + deaths
+		stats["damage"] = int(stats["damage"]) + damage
+		stats["shells"] = int(stats["shells"]) + shells
+		stats["crystals"] = int(stats["crystals"]) + crystals
+		stats["xp"] = int(stats["xp"]) + xp
+		stats["shards"] = int(stats["shards"]) + shards
+	stats_last = {
+		"won": won, "place": place, "kills": kills, "deaths": deaths,
+		"damage": damage, "shells": shells, "crystals": crystals,
+		"xp": xp, "shards": shards,
+	}
+	_save_stats()
+
+
+func add_reward_delta(xp: int, shards: int) -> void:
+	if xp <= 0 and shards <= 0:
+		return
+	for stats in [stats_all, stats_session]:
+		stats["xp"] = int(stats["xp"]) + maxi(0, xp)
+		stats["shards"] = int(stats["shards"]) + maxi(0, shards)
+	stats_last["xp"] = int(stats_last["xp"]) + maxi(0, xp)
+	stats_last["shards"] = int(stats_last["shards"]) + maxi(0, shards)
+	_save_stats()
+
+
+func stats_for(tab: String) -> Dictionary:
+	match tab:
+		"last":
+			return stats_last
+		"session":
+			return stats_session
+		_:
+			return stats_all
+
+
+func _save_stats() -> void:
+	var config := ConfigFile.new()
+	for key in stats_all.keys():
+		config.set_value("all", key, int(stats_all[key]))
+	var error := config.save(STATS_PATH)
+	if error != OK:
+		push_warning("Не удалось сохранить статистику: %s" % error_string(error))

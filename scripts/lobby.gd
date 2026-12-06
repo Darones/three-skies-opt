@@ -1,0 +1,2618 @@
+extends Control
+
+const HERO_FACE := [
+	"res://assets/ui/heroes/warrior_face.webp",
+	"res://assets/ui/heroes/mage_face.webp",
+	"res://assets/ui/heroes/archer_face.webp",
+]
+const HERO_CARD_ART := [
+	"res://assets/ui/heroes/warrior_keyart.webp",
+	"res://assets/ui/heroes/mage_keyart.webp",
+	"res://assets/ui/heroes/archer_keyart.webp",
+]
+const HERO_NAMES := ["Воин", "Маг", "Арбалетчица"]
+const CLASS_FRAME_COLORS := {
+	0: Color(0.95, 0.78, 0.36),
+	1: Color(0.45, 0.78, 1.0),
+	2: Color(0.55, 0.9, 0.5),
+}
+const SKILL_ICONS := [
+	[
+		preload("res://assets/ui/icon/128/004.png"),
+		preload("res://assets/ui/icon/128/002.png"),
+		preload("res://assets/ui/icon/128/009.png"),
+	],
+	[
+		preload("res://assets/ui/icon/128/011.png"),
+		preload("res://assets/ui/icon/128/008.png"),
+		preload("res://assets/ui/icon/128/001.png"),
+	],
+	[
+		preload("res://assets/ui/icon/128/003.png"),
+		preload("res://assets/ui/icon/128/014.png"),
+		preload("res://assets/ui/icon/128/005.png"),
+	],
+]
+const SKILL_DESCRIPTIONS := [
+	[
+		"Рывок к цели и удар.",
+		"Усиливает следующий удар.",
+		"Урон и страх вокруг себя.",
+	],
+	[
+		"Обездвиживает цель.",
+		"Лечит союзников рядом.",
+		"Молнии бьют по области.",
+	],
+	[
+		"Стрела оглушает цель.",
+		"Заряженный выстрел с критом.",
+		"Бафф команде, взрыв и замедление.",
+	],
+]
+const SAVE_PATH := "user://lobby.cfg"
+const TUTORIAL_SAVE_PATH := "user://tutorial.cfg"
+const GOLD := Color(0.95, 0.76, 0.38)
+const PALE := Color(0.9, 0.92, 0.98)
+const UI_FONT := preload("res://assets/fonts/Philosopher-Regular.ttf")
+const LOBBY_LOGO: Texture2D = preload("res://ui/logo.png")
+const UI_CLICK_SOUND: AudioStream = preload("res://assets/audio/Soundza_Game_SFX_Pack/ui_menu/menu_selection_click.wav")
+const SHARD_TOPUP_SCENE := preload("res://scenes/ShardTopupPanel.tscn")
+const SHARD_ICON: Texture2D = preload("res://ui/icons/sky_shard.png")
+const NICKNAME_CHANGE_COST := 100
+const SHOP_WING_ICON: Texture2D = preload("res://assets/ui/generated_wing_shop_icon/img-6adcd384-a1c6-4d03-ab8f-2885c6220fd5-1794244737264-0_1794244737264_rm3v6na1.webp")
+const SHOP_2H_SWORD_ICON: Texture2D = preload("res://ui/icons/gear_2h_sword.png")
+const SHOP_WAND_ICON: Texture2D = preload("res://ui/icons/gear_wand.png")
+const SHOP_2H_CROSSBOW_ICON: Texture2D = preload("res://ui/icons/gear_2h_crossbow.png")
+const GEAR_1H_SWORD_ICON: Texture2D = preload("res://ui/icons/gear_1h_sword.png")
+const GEAR_STAFF_ICON: Texture2D = preload("res://ui/icons/gear_staff.png")
+const GEAR_1H_CROSSBOW_ICON: Texture2D = preload("res://ui/icons/gear_1h_crossbow.png")
+const SHOP_HERO_TABS := [
+	{"key": "fairy", "class": 2, "name": "Арбалетчица", "portrait": "res://assets/ui/heroes/archer_face.webp"},
+	{"key": "mage", "class": 1, "name": "Маг", "portrait": "res://ui/portraits/mage_portrait.png"},
+	{"key": "warrior", "class": 0, "name": "Воин", "portrait": "res://ui/portraits/warrior_portrait.png"},
+]
+const SHOP_WING_ITEMS := [
+	{"id": 1, "name": "Белые крылья", "price": 500},
+	{"id": 2, "name": "Золотые крылья", "price": 1500},
+	{"id": 3, "name": "Чёрные крылья", "price": 3000},
+	{"id": 4, "name": "Демонические крылья", "price": 5000},
+]
+const SHOP_HERO_WEAPON := {
+	"fairy": {"id": 2, "name": "Тяжёлый арбалет", "price": 1500, "icon": SHOP_2H_CROSSBOW_ICON},
+	"warrior": {"id": 1, "name": "Двуручный меч", "price": 1500, "icon": SHOP_2H_SWORD_ICON},
+	"mage": {"id": 3, "name": "Посох волшебника", "price": 1500, "icon": GEAR_STAFF_ICON},
+}
+
+var selected_class := 0
+var slot_classes: Array[int] = [HeroUnit.Cls.MAGE, HeroUnit.Cls.WARRIOR, HeroUnit.Cls.FAIRY]
+var card_images: Array[TextureRect] = []
+var card_names: Array[Label] = []
+var card_footers: Array[Panel] = []
+var card_portrait_materials: Array[ShaderMaterial] = []
+var cards: Array[Control] = []
+var avatar: TextureRect
+var profile_name_label: Label
+var profile_level_label: Label
+var profile_xp_label: Label
+var experience_bar: ProgressBar
+var font: FontFile
+var shard_shop_overlay: ColorRect
+var shop_panel: PanelContainer
+var shop_cards_row: HBoxContainer
+var shop_page_label: Label
+var shop_balance_label: Label
+var shop_hero_buttons: Array[Button] = []
+var shop_selected_hero := 0
+var shop_page := 0
+var topup_panel: PanelContainer
+var info_overlay: ColorRect
+var info_panel: PanelContainer
+var info_title_label: Label
+var info_message_label: Label
+var info_ok_button: Button
+var shard_amount_label: Label
+var play_button: Button
+var settings_panel: Control
+var player_menu_overlay: ColorRect
+var nickname_line_edit: LineEdit
+var nickname_status_label: Label
+var nickname_cost_label: Label
+var menu_shard_label: Label
+var rename_confirm_overlay: ColorRect
+var rename_confirm_label: Label
+var pending_rename_nickname := ""
+var report_overlay: ColorRect
+var report_nickname_edit: LineEdit
+var report_reason_option: OptionButton
+var report_status_label: Label
+var report_submit_button: Button
+var menu_hero_name_label: Label
+var preview_viewport: SubViewport
+var preview_root: Node3D
+var preview_camera: Camera3D
+var preview_hero: HeroUnit
+var preview_class := -1
+var preview_weapon_signature := ""
+var menu_level_label: Label
+var menu_xp_bar: ProgressBar
+var menu_xp_remaining_label: Label
+var menu_next_reward_label: Label
+var lobby_logo: TextureRect
+var wing_buttons: Dictionary = {}
+var wing_cards: Array[PanelContainer] = []
+var wing_inventory_cards: Dictionary = {}
+var wing_inventory_statuses: Dictionary = {}
+var wing_inventory_buttons: Dictionary = {}
+var weapon_inventory_statuses: Dictionary = {}
+var weapon_inventory_buttons: Dictionary = {}
+var weapon_inventory_cards: Dictionary = {}
+var default_weapon_card: PanelContainer
+var default_weapon_icon: TextureRect
+var default_weapon_name_label: Label
+var default_weapon_status: Label
+var default_weapon_button: Button
+var nickname_display_label: Label
+var nickname_popup_overlay: ColorRect
+var nickname_popup_status_label: Label
+var nickname_popup_cost_label: Label
+var nickname_popup_cost_icon: TextureRect
+var nickname_cost_icon: TextureRect
+var weapon_buttons: Dictionary = {}
+var weapon_cards: Dictionary = {}
+var weapon_status_labels: Array[Label] = []
+var ui_click_player: AudioStreamPlayer
+var tutorial_button: Button
+var pending_nickname := ""
+var guest_attempts := 0
+var skills_info_box: VBoxContainer
+var stats_box: VBoxContainer
+var stats_tab := "all"
+var stats_tab_buttons: Dictionary = {}
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and lobby_logo != null:
+		_layout_lobby_logo()
+
+
+func _ready() -> void:
+	randomize()
+	font = UI_FONT
+	if MetaProgression.player_nickname.is_empty():
+		MetaProgression.player_nickname = _load_player_nickname()
+	selected_class = _load_selection()
+	get_tree().set_meta("selected_class", selected_class)
+	_build_background()
+	_build_header()
+	_build_player_profile()
+	_build_shard_shop_button()
+	_build_hero_cards()
+	_build_actions()
+	_build_shard_shop()
+	_build_player_menu()
+	_build_nickname_popup()
+	_build_rename_confirm()
+	_build_report_form()
+	_build_info_popup()
+	_refresh_wing_shop()
+	_refresh_weapon_shop()
+	_refresh_selection()
+	if not MetaProgression.purchase_updated.is_connected(_on_purchase_updated):
+		MetaProgression.purchase_updated.connect(_on_purchase_updated)
+	if not MetaProgression.profile_updated.is_connected(_on_profile_updated):
+		MetaProgression.profile_updated.connect(_on_profile_updated)
+	if not NetworkClient.registration_completed.is_connected(_on_registration_completed):
+		NetworkClient.registration_completed.connect(_on_registration_completed)
+	if not NetworkManager.connection_succeeded.is_connected(_on_network_connected):
+		NetworkManager.connection_succeeded.connect(_on_network_connected)
+	if not NetworkManager.connection_failed.is_connected(_on_network_failed):
+		NetworkManager.connection_failed.connect(_on_network_failed)
+	if not NetworkManager.match_started.is_connected(_on_network_match_started):
+		NetworkManager.match_started.connect(_on_network_match_started)
+	if not NetworkManager.disconnected.is_connected(_on_network_disconnected):
+		NetworkManager.disconnected.connect(_on_network_disconnected)
+	if not NetworkClient.rename_completed.is_connected(_on_rename_completed):
+		NetworkClient.rename_completed.connect(_on_rename_completed)
+	if not NetworkClient.report_completed.is_connected(_on_report_completed):
+		NetworkClient.report_completed.connect(_on_report_completed)
+	if MetaProgression.player_id <= 0:
+		var saved_player_id := _load_player_id()
+		if saved_player_id > 0:
+			MetaProgression.load_profile(saved_player_id)
+		elif not MetaProgression.player_nickname.is_empty():
+			MetaProgression.register_player(MetaProgression.player_nickname)
+		else:
+			MetaProgression.player_nickname = _generate_guest_nickname()
+			MetaProgression.register_player(MetaProgression.player_nickname)
+	elif not MetaProgression.profile_loaded:
+		MetaProgression.load_profile(MetaProgression.player_id)
+	_setup_ui_click_sound()
+	_wire_ui_click_sounds(self)
+
+
+func _setup_ui_click_sound() -> void:
+	var tree_root := get_tree().root
+	ui_click_player = tree_root.get_node_or_null("LobbyUIClickPlayer") as AudioStreamPlayer
+	if ui_click_player != null:
+		return
+	ui_click_player = AudioStreamPlayer.new()
+	ui_click_player.name = "LobbyUIClickPlayer"
+	ui_click_player.stream = UI_CLICK_SOUND
+	ui_click_player.bus = "Master"
+	ui_click_player.volume_db = -12.0
+	ui_click_player.max_polyphony = 1
+	ui_click_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	tree_root.call_deferred("add_child", ui_click_player)
+
+
+func _wire_ui_click_sounds(node: Node) -> void:
+	for child in node.get_children():
+		var button := child as Button
+		if button != null and not button.button_down.is_connected(_play_ui_click):
+			button.button_down.connect(_play_ui_click)
+		_wire_ui_click_sounds(child)
+
+
+func _play_ui_click() -> void:
+	if ui_click_player != null and not ui_click_player.is_playing():
+		ui_click_player.play()
+
+
+func _load_selection() -> int:
+	var config := ConfigFile.new()
+	var error := config.load(SAVE_PATH)
+	if error != OK:
+		return HeroUnit.Cls.WARRIOR
+	return clampi(int(config.get_value("profile", "selected_class", HeroUnit.Cls.WARRIOR)), 0, 2)
+
+
+func _save_selection() -> void:
+	var config := ConfigFile.new()
+	config.load(SAVE_PATH)
+	config.set_value("profile", "selected_class", selected_class)
+	var error := config.save(SAVE_PATH)
+	if error != OK:
+		push_error("Не удалось сохранить выбор героя: %s" % error_string(error))
+	get_tree().set_meta("selected_class", selected_class)
+
+
+func _build_background() -> void:
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color(0.035, 0.075, 0.135))
+	gradient.set_color(1, Color(0.006, 0.01, 0.022))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.width = 8
+	texture.height = 256
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(0.0, 1.0)
+	var background := TextureRect.new()
+	background.name = "LobbyBackground"
+	background.texture = texture
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	background.stretch_mode = TextureRect.STRETCH_SCALE
+	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(background)
+
+	var glow_gradient := Gradient.new()
+	glow_gradient.set_color(0, Color(0.16, 0.36, 0.58, 0.5))
+	glow_gradient.set_color(1, Color(0.16, 0.36, 0.58, 0.0))
+	var glow_texture := GradientTexture2D.new()
+	glow_texture.gradient = glow_gradient
+	glow_texture.width = 512
+	glow_texture.height = 512
+	glow_texture.fill = GradientTexture2D.FILL_RADIAL
+	glow_texture.fill_from = Vector2(0.5, 0.5)
+	glow_texture.fill_to = Vector2(0.5, 0.0)
+	var glow := TextureRect.new()
+	glow.name = "LobbyGlow"
+	glow.texture = glow_texture
+	glow.anchor_left = 0.5
+	glow.anchor_right = 0.5
+	glow.anchor_top = 0.5
+	glow.anchor_bottom = 0.5
+	glow.offset_left = -520.0
+	glow.offset_right = 520.0
+	glow.offset_top = -360.0
+	glow.offset_bottom = 360.0
+	glow.stretch_mode = TextureRect.STRETCH_SCALE
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+
+func _build_header() -> void:
+	lobby_logo = TextureRect.new()
+	lobby_logo.name = "LobbyLogo"
+	lobby_logo.texture = LOBBY_LOGO
+	lobby_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lobby_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lobby_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lobby_logo.anchor_left = 0.5
+	lobby_logo.anchor_right = 0.5
+	lobby_logo.anchor_top = 0.0
+	lobby_logo.anchor_bottom = 0.0
+	add_child(lobby_logo)
+	_layout_lobby_logo()
+
+
+func _layout_lobby_logo() -> void:
+	if lobby_logo == null or lobby_logo.texture == null:
+		return
+	var viewport_size := get_viewport_rect().size
+	var card_top := viewport_size.y * 0.5 - 173.0
+	var available_height := maxf(0.0, card_top - 16.0)
+	var aspect_ratio := lobby_logo.texture.get_size().x / maxf(1.0, lobby_logo.texture.get_size().y)
+	var display_height := minf(available_height, minf(200.0, viewport_size.y * 0.44))
+	var display_width := minf(500.0, minf(viewport_size.x * 0.9, display_height * aspect_ratio))
+	display_height = display_width / aspect_ratio
+	lobby_logo.visible = true
+	lobby_logo.anchor_left = 0.5
+	lobby_logo.anchor_right = 0.5
+	lobby_logo.anchor_top = 0.0
+	lobby_logo.anchor_bottom = 0.0
+	lobby_logo.offset_left = -display_width * 0.5
+	lobby_logo.offset_top = 8.0
+	lobby_logo.offset_right = display_width * 0.5
+	lobby_logo.offset_bottom = 8.0 + display_height
+
+
+func _build_player_profile() -> void:
+	var profile_button := Button.new()
+	profile_button.name = "PlayerProfile"
+	profile_button.anchor_left = 0.02
+	profile_button.anchor_top = 0.025
+	profile_button.anchor_right = 0.265
+	profile_button.anchor_bottom = 0.16
+	profile_button.focus_mode = Control.FOCUS_NONE
+	profile_button.add_theme_stylebox_override("normal", _action_style(false, false))
+	profile_button.add_theme_stylebox_override("hover", _action_style(false, true))
+	profile_button.add_theme_stylebox_override("pressed", _action_style(false, true))
+	profile_button.pressed.connect(_open_player_menu)
+	add_child(profile_button)
+
+	var margin := MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_theme_constant_override("margin_right", 12)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	profile_button.add_child(margin)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 13)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+
+	var avatar_frame := PanelContainer.new()
+	avatar_frame.name = "AvatarFrame"
+	avatar_frame.custom_minimum_size = Vector2(66, 66)
+	avatar_frame.add_theme_stylebox_override("panel", _panel_style(GOLD, Color(0.08, 0.1, 0.15)))
+	row.add_child(avatar_frame)
+	avatar = TextureRect.new()
+	avatar.name = "PlayerAvatar"
+	avatar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	avatar_frame.add_child(avatar)
+
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 1)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(info)
+	profile_name_label = _make_label("Игрок", 24, PALE)
+	profile_name_label.add_theme_font_size_override("font_size", 24)
+	profile_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_name_label.clip_text = true
+	info.add_child(profile_name_label)
+	profile_level_label = _make_label("Уровень 1", 16, Color(0.7, 0.75, 0.84))
+	profile_level_label.add_theme_font_size_override("font_size", 16)
+	profile_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info.add_child(profile_level_label)
+	experience_bar = ProgressBar.new()
+	experience_bar.name = "ExperienceBar"
+	experience_bar.custom_minimum_size = Vector2(0, 14)
+	experience_bar.min_value = 0
+	experience_bar.max_value = 1000
+	experience_bar.value = 0
+	experience_bar.show_percentage = false
+	var experience_bg := StyleBoxFlat.new()
+	experience_bg.bg_color = Color(0.08, 0.09, 0.13)
+	experience_bg.set_corner_radius_all(6)
+	experience_bg.set_border_width_all(1)
+	experience_bg.border_color = Color(0.62, 0.72, 0.9, 0.85)
+	var experience_fill := StyleBoxFlat.new()
+	experience_fill.bg_color = Color(0.46, 0.74, 1.0)
+	experience_fill.set_corner_radius_all(5)
+	experience_bar.add_theme_stylebox_override("background", experience_bg)
+	experience_bar.add_theme_stylebox_override("fill", experience_fill)
+	info.add_child(experience_bar)
+
+	var xp_row := HBoxContainer.new()
+	xp_row.add_theme_constant_override("separation", 4)
+	xp_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_child(xp_row)
+	profile_xp_label = _make_label("", 11, Color(0.62, 0.7, 0.82))
+	profile_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_xp_label.add_theme_font_size_override("font_size", 11)
+	profile_xp_label.clip_text = false
+	profile_xp_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	xp_row.add_child(profile_xp_label)
+	xp_row.add_child(_shard_icon(14))
+
+
+func _build_shard_shop_button() -> void:
+	var button := Button.new()
+	button.name = "ShardShopButton"
+	button.anchor_left = 0.77
+	button.anchor_top = 0.025
+	button.anchor_right = 0.98
+	button.anchor_bottom = 0.14
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_stylebox_override("normal", _action_style(false, false))
+	button.add_theme_stylebox_override("hover", _action_style(false, true))
+	button.add_theme_stylebox_override("pressed", _action_style(false, true))
+	button.pressed.connect(_open_shard_shop)
+	add_child(button)
+
+	var content := VBoxContainer.new()
+	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 0)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(content)
+	var balance_row := HBoxContainer.new()
+	balance_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	balance_row.add_theme_constant_override("separation", 6)
+	shard_amount_label = _make_label(str(MetaProgression.sky_shards), 27, Color(0.43, 0.84, 1.0))
+	balance_row.add_child(shard_amount_label)
+	balance_row.add_child(_shard_icon(30))
+	content.add_child(balance_row)
+	content.add_child(_make_label("Магазин", 16, Color(0.72, 0.77, 0.86)))
+
+
+func _build_shard_shop() -> void:
+	shard_shop_overlay = ColorRect.new()
+	shard_shop_overlay.name = "ShardShopOverlay"
+	shard_shop_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shard_shop_overlay.color = Color(0.005, 0.008, 0.018, 0.84)
+	shard_shop_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	shard_shop_overlay.visible = false
+	shard_shop_overlay.z_index = 20
+	add_child(shard_shop_overlay)
+
+	shop_panel = PanelContainer.new()
+	shop_panel.name = "ShardShopPanel"
+	shop_panel.anchor_left = 0.11
+	shop_panel.anchor_top = 0.09
+	shop_panel.anchor_right = 0.89
+	shop_panel.anchor_bottom = 0.91
+	shop_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.78, 0.62, 0.32), Color(0.035, 0.045, 0.07, 0.98)))
+	shard_shop_overlay.add_child(shop_panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	shop_panel.add_child(margin)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	margin.add_child(layout)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 12)
+	layout.add_child(header)
+	var title := _make_label("МАГАЗИН", 28, GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	header.add_child(title)
+	var balance_row := HBoxContainer.new()
+	balance_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	balance_row.add_theme_constant_override("separation", 6)
+	shop_balance_label = _make_label(str(MetaProgression.sky_shards), 24, Color(0.43, 0.84, 1.0))
+	balance_row.add_child(shop_balance_label)
+	balance_row.add_child(_shard_icon(26))
+	header.add_child(balance_row)
+	var topup_button := _make_action_button("КУПИТЬ ОСКОЛКИ", true)
+	topup_button.name = "TopupButton"
+	topup_button.custom_minimum_size = Vector2(230, 46)
+	topup_button.add_theme_font_size_override("font_size", 16)
+	topup_button.pressed.connect(_open_topup_panel)
+	header.add_child(topup_button)
+	var close_button := _make_action_button("×", false)
+	close_button.custom_minimum_size = Vector2(46, 46)
+	close_button.add_theme_font_size_override("font_size", 24)
+	close_button.pressed.connect(_close_shard_shop)
+	header.add_child(close_button)
+
+	var tabs := HBoxContainer.new()
+	tabs.name = "ShopHeroTabs"
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 10)
+	layout.add_child(tabs)
+	shop_hero_buttons.clear()
+	for i in range(SHOP_HERO_TABS.size()):
+		var tab: Dictionary = SHOP_HERO_TABS[i]
+		var tab_button := Button.new()
+		tab_button.name = "ShopHeroTab%s" % String(tab["key"])
+		tab_button.text = String(tab["name"])
+		tab_button.icon = load(String(tab["portrait"])) as Texture2D
+		tab_button.expand_icon = true
+		tab_button.custom_minimum_size = Vector2(210, 58)
+		tab_button.focus_mode = Control.FOCUS_NONE
+		tab_button.add_theme_font_override("font", font)
+		tab_button.add_theme_font_size_override("font_size", 18)
+		tab_button.add_theme_constant_override("icon_max_width", 44)
+		tab_button.pressed.connect(_select_shop_hero.bind(i))
+		tabs.add_child(tab_button)
+		shop_hero_buttons.append(tab_button)
+
+	var cards_area := HBoxContainer.new()
+	cards_area.name = "ShopCardsArea"
+	cards_area.add_theme_constant_override("separation", 10)
+	cards_area.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	layout.add_child(cards_area)
+	var left_button := _make_action_button("‹", false)
+	left_button.custom_minimum_size = Vector2(34, 34)
+	left_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	left_button.add_theme_font_size_override("font_size", 20)
+	left_button.pressed.connect(_change_shop_page.bind(-1))
+	cards_area.add_child(left_button)
+	shop_cards_row = HBoxContainer.new()
+	shop_cards_row.name = "ShopCards"
+	shop_cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shop_cards_row.add_theme_constant_override("separation", 10)
+	cards_area.add_child(shop_cards_row)
+	var right_button := _make_action_button("›", false)
+	right_button.custom_minimum_size = Vector2(34, 34)
+	right_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	right_button.add_theme_font_size_override("font_size", 20)
+	right_button.pressed.connect(_change_shop_page.bind(1))
+	cards_area.add_child(right_button)
+
+	shop_page_label = _make_label("1 / 1", 13, Color(0.62, 0.68, 0.78))
+	layout.add_child(shop_page_label)
+	layout.add_child(_make_label("Оружие надевается в инвентаре · 100 осколков = 1 голос", 12, Color(0.5, 0.56, 0.66)))
+
+	_build_topup_panel()
+	_refresh_shop()
+
+
+func _shop_items_for(hero_index: int) -> Array:
+	var key := String(SHOP_HERO_TABS[hero_index]["key"])
+	var items: Array = []
+	# Крылья временно убраны из игры — в магазине только оружие.
+	if SHOP_HERO_WEAPON.has(key):
+		var weapon: Dictionary = SHOP_HERO_WEAPON[key]
+		items.append({
+			"type": "weapon",
+			"id": int(weapon["id"]),
+			"name": String(weapon["name"]),
+			"price": int(weapon["price"]),
+			"icon": weapon["icon"],
+		})
+	return items
+
+
+func _shop_page_count() -> int:
+	return maxi(1, ceili(float(_shop_items_for(shop_selected_hero).size()) / 3.0))
+
+
+func _select_shop_hero(index: int) -> void:
+	if index == shop_selected_hero:
+		return
+	shop_selected_hero = clampi(index, 0, SHOP_HERO_TABS.size() - 1)
+	shop_page = 0
+	_refresh_shop()
+
+
+func _change_shop_page(delta: int) -> void:
+	shop_page = wrapi(shop_page + delta, 0, _shop_page_count())
+	_refresh_shop()
+
+
+func _style_shop_tab(button: Button, active: bool) -> void:
+	var normal := _action_style(active, false)
+	normal.bg_color = Color(0.18, 0.14, 0.08, 0.94) if active else Color(0.055, 0.07, 0.105, 0.92)
+	normal.border_color = GOLD if active else Color(0.32, 0.38, 0.5, 0.7)
+	var hovered := _action_style(active, true)
+	hovered.bg_color = Color(0.24, 0.19, 0.1, 0.98) if active else Color(0.1, 0.13, 0.18, 0.98)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hovered)
+	button.add_theme_stylebox_override("pressed", hovered)
+	button.add_theme_color_override("font_color", GOLD if active else Color(0.72, 0.77, 0.87))
+
+
+func _shop_item_owned(item: Dictionary) -> bool:
+	if String(item["type"]) == "wing":
+		return int(item["id"]) in MetaProgression.unlocked_wings
+	return int(item["id"]) in MetaProgression.unlocked_weapons
+
+
+func _refresh_shop() -> void:
+	if shop_balance_label != null:
+		shop_balance_label.text = str(MetaProgression.sky_shards)
+	if shop_cards_row == null or shop_hero_buttons.is_empty():
+		return
+	for i in range(shop_hero_buttons.size()):
+		_style_shop_tab(shop_hero_buttons[i], i == shop_selected_hero)
+	for child in shop_cards_row.get_children():
+		shop_cards_row.remove_child(child)
+		child.queue_free()
+	var items := _shop_items_for(shop_selected_hero)
+	var page_count := _shop_page_count()
+	shop_page = clampi(shop_page, 0, page_count - 1)
+	var start := shop_page * 3
+	var shown := 0
+	if items.is_empty():
+		var empty_card := PanelContainer.new()
+		empty_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		empty_card.add_theme_stylebox_override("panel", _panel_style(Color(0.3, 0.36, 0.48, 0.6), Color(0.055, 0.07, 0.105, 0.9)))
+		var empty_label := _make_label("Для этого героя товаров пока нет", 16, Color(0.6, 0.66, 0.76))
+		empty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		empty_card.add_child(empty_label)
+		shop_cards_row.add_child(empty_card)
+		for i in range(2):
+			var spacer := Control.new()
+			spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			shop_cards_row.add_child(spacer)
+	else:
+		for i in range(start, mini(items.size(), start + 3)):
+			shop_cards_row.add_child(_make_shop_card(items[i]))
+			shown += 1
+		for i in range(3 - shown):
+			var spacer := Control.new()
+			spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			shop_cards_row.add_child(spacer)
+	if shop_page_label != null:
+		shop_page_label.text = "%d / %d" % [shop_page + 1, page_count]
+
+
+func _make_shop_card(item: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.name = "ShopCard_%s%d" % [String(item["type"]), int(item["id"])]
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _panel_style(Color(0.34, 0.42, 0.56, 0.85), Color(0.055, 0.07, 0.105, 0.98)))
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 6)
+	card.add_child(content)
+
+	var preview := TextureRect.new()
+	if String(item["type"]) == "weapon":
+		preview.texture = item["icon"] as Texture2D
+	else:
+		preview.texture = load(String(item["preview"])) as Texture2D
+	preview.custom_minimum_size = Vector2(0, 210)
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(preview)
+
+	content.add_child(_make_label(String(item["name"]), 19, PALE))
+	var type_name := "Крылья" if String(item["type"]) == "wing" else "Оружие"
+	content.add_child(_make_label(type_name, 12, Color(0.62, 0.68, 0.78)))
+
+	var price_row := HBoxContainer.new()
+	price_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	price_row.add_theme_constant_override("separation", 6)
+	price_row.add_child(_make_label(str(int(item["price"])), 16, Color(0.78, 0.84, 0.94)))
+	price_row.add_child(_shard_icon(18))
+	content.add_child(price_row)
+
+	var owned := _shop_item_owned(item)
+	var pending := MetaProgression.is_purchase_pending(String(item["type"]), int(item["id"]))
+	var affordable := MetaProgression.sky_shards >= int(item["price"])
+	var profile_ready := MetaProgression.profile_loaded
+	var button_text := "Куплено" if owned else ("Покупка..." if pending else ("Загрузка..." if not profile_ready else "Купить"))
+	var buy_button := _make_action_button(button_text, not owned and affordable and profile_ready)
+	buy_button.name = "ShopBuy_%s%d" % [String(item["type"]), int(item["id"])]
+	buy_button.custom_minimum_size = Vector2(0, 40)
+	buy_button.add_theme_font_size_override("font_size", 16)
+	buy_button.disabled = owned or pending or not profile_ready
+	buy_button.pressed.connect(_on_shop_item_pressed.bind(item))
+	content.add_child(buy_button)
+	return card
+
+
+func _on_shop_item_pressed(item: Dictionary) -> void:
+	if _shop_item_owned(item):
+		return
+	if not MetaProgression.profile_loaded:
+		MetaProgression.load_profile(MetaProgression.player_id)
+		return
+	if int(item["price"]) > MetaProgression.sky_shards:
+		_open_topup_panel()
+		return
+	var ok := false
+	if String(item["type"]) == "wing":
+		ok = MetaProgression.buy_wing(int(item["id"]), int(item["price"]))
+	else:
+		ok = MetaProgression.buy_weapon(int(item["id"]), int(item["price"]))
+	if ok:
+		_refresh_shop()
+		_refresh_wing_shop()
+		_refresh_weapon_shop()
+	else:
+		_show_purchase_error()
+
+
+func _show_purchase_error() -> void:
+	if MetaProgression.player_id <= 0:
+		_show_info("Сначала сохраните никнейм и дождитесь регистрации профиля.")
+	elif not MetaProgression.profile_loaded:
+		MetaProgression.load_profile(MetaProgression.player_id)
+		_show_info("Загружаем профиль и баланс с сервера.")
+	elif MetaProgression.pending_purchase_type != "":
+		_show_info("Покупка уже обрабатывается.")
+	else:
+		_show_info("Покупку не удалось отправить.")
+
+
+func _build_topup_panel() -> void:
+	topup_panel = SHARD_TOPUP_SCENE.instantiate() as PanelContainer
+	topup_panel.name = "ShardTopupPanel"
+	topup_panel.visible = false
+	topup_panel.z_index = 2
+	topup_panel.set_anchors_preset(Control.PRESET_CENTER)
+	topup_panel.offset_left = -250.0
+	topup_panel.offset_right = 250.0
+	topup_panel.offset_top = -180.0
+	topup_panel.offset_bottom = 180.0
+	shard_shop_overlay.add_child(topup_panel)
+
+
+func _open_topup_panel() -> void:
+	if topup_panel != null:
+		topup_panel.visible = true
+
+
+func _close_topup_panel() -> void:
+	if topup_panel != null:
+		topup_panel.visible = false
+
+
+func _open_shard_shop() -> void:
+	shard_shop_overlay.visible = true
+	_close_topup_panel()
+	_refresh_shop()
+
+
+func _close_shard_shop() -> void:
+	_close_topup_panel()
+	shard_shop_overlay.visible = false
+
+
+func _build_info_popup() -> void:
+	info_overlay = ColorRect.new()
+	info_overlay.name = "InfoOverlay"
+	info_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	info_overlay.color = Color(0.005, 0.008, 0.018, 0.82)
+	info_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	info_overlay.visible = false
+	info_overlay.z_index = 60
+	add_child(info_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info_overlay.add_child(center)
+	info_panel = PanelContainer.new()
+	info_panel.name = "InfoPanel"
+	info_panel.custom_minimum_size = Vector2(560, 0)
+	info_panel.add_theme_stylebox_override("panel", _panel_style(GOLD, Color(0.035, 0.045, 0.07, 0.98)))
+	center.add_child(info_panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 34)
+	margin.add_theme_constant_override("margin_right", 34)
+	margin.add_theme_constant_override("margin_top", 26)
+	margin.add_theme_constant_override("margin_bottom", 26)
+	info_panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 14)
+	margin.add_child(content)
+	var ornament := _make_label("✦", 30, GOLD)
+	ornament.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(ornament)
+	info_title_label = _make_label("", 27, GOLD)
+	info_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(info_title_label)
+	info_message_label = _make_label("", 18, PALE)
+	info_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	info_message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	info_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_message_label.custom_minimum_size = Vector2(490, 0)
+	content.add_child(info_message_label)
+	info_ok_button = _make_action_button("Хорошо", true)
+	info_ok_button.focus_mode = Control.FOCUS_ALL
+	info_ok_button.custom_minimum_size = Vector2(210, 46)
+	info_ok_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	info_ok_button.add_theme_font_size_override("font_size", 17)
+	info_ok_button.pressed.connect(_hide_info_popup)
+	content.add_child(info_ok_button)
+
+
+func _hide_info_popup() -> void:
+	if info_overlay != null:
+		info_overlay.visible = false
+
+
+func _show_info(message: String, title: String = "Небесные осколки") -> void:
+	if info_overlay == null:
+		return
+	info_title_label.text = title
+	info_message_label.text = message
+	info_overlay.visible = true
+	info_ok_button.grab_focus()
+
+
+func _show_purchase_success(purchase_type: String, item_id: int) -> void:
+	var item_name := ""
+	if purchase_type == "weapon":
+		for key in SHOP_HERO_WEAPON.keys():
+			var weapon: Dictionary = SHOP_HERO_WEAPON[key]
+			if int(weapon["id"]) == item_id:
+				item_name = String(weapon["name"])
+				break
+	elif purchase_type == "wing":
+		for wing in SHOP_WING_ITEMS:
+			if int(wing["id"]) == item_id:
+				item_name = String(wing["name"])
+				break
+	if item_name.is_empty():
+		item_name = "Предмет"
+	_show_info(
+		"«%s» теперь ваш!\n\nНаденьте его в инвентаре — и оно сразу появится на герое." % item_name,
+		"Поздравляем с покупкой!"
+	)
+
+
+func _on_wing_button_pressed(wing_id: int, price: int) -> void:
+	if wing_id in MetaProgression.unlocked_wings:
+		return
+	if MetaProgression.buy_wing(wing_id, price):
+		_refresh_wing_shop()
+	else:
+		if MetaProgression.player_id <= 0:
+			_show_info("Сначала сохраните никнейм и дождитесь регистрации профиля.")
+		elif not MetaProgression.profile_loaded:
+			MetaProgression.load_profile(MetaProgression.player_id)
+			_show_info("Загружаем профиль и баланс с сервера.")
+		elif MetaProgression.pending_purchase_type != "":
+			_show_info("Покупка уже обрабатывается.")
+		else:
+			_show_info("Покупку не удалось отправить.")
+
+
+func _refresh_wing_shop() -> void:
+	if shard_amount_label != null:
+		shard_amount_label.text = str(MetaProgression.sky_shards)
+	for wing_id in range(1, 5):
+		if not wing_buttons.has(wing_id) or wing_cards.size() < wing_id:
+			continue
+		var button := wing_buttons[wing_id] as Button
+		var card := wing_cards[wing_id - 1]
+		var is_unlocked: bool = wing_id in MetaProgression.unlocked_wings
+		var is_pending: bool = MetaProgression.is_purchase_pending("wing", wing_id)
+		button.text = "Покупка..." if is_pending else ("Куплено" if is_unlocked else "Купить")
+		button.disabled = is_unlocked or is_pending
+		card.add_theme_stylebox_override("panel", _wing_card_style(is_unlocked))
+	_refresh_shop()
+
+
+func _on_weapon_button_pressed(weapon_id: int, price: int) -> void:
+	if weapon_id in MetaProgression.unlocked_weapons:
+		return
+	if MetaProgression.buy_weapon(weapon_id, price):
+		_refresh_weapon_shop()
+	else:
+		if MetaProgression.player_id <= 0:
+			_show_info("Сначала сохраните никнейм и дождитесь регистрации профиля.")
+		elif not MetaProgression.profile_loaded:
+			MetaProgression.load_profile(MetaProgression.player_id)
+			_show_info("Загружаем профиль и баланс с сервера.")
+		elif MetaProgression.pending_purchase_type != "":
+			_show_info("Покупка уже обрабатывается.")
+		else:
+			_show_info("Покупку не удалось отправить.")
+
+
+func _weapon_character_key(weapon_id: int) -> String:
+	match weapon_id:
+		1:
+			return "warrior"
+		2:
+			return "fairy"
+		3:
+			return "mage"
+	return ""
+
+
+func _refresh_weapon_shop() -> void:
+	# показываем только оружие текущего героя: воину меч, фее лук, магу посох
+	var allowed_weapons: Array[int] = []
+	match selected_class:
+		HeroUnit.Cls.WARRIOR:
+			allowed_weapons = [1]
+		HeroUnit.Cls.MAGE:
+			allowed_weapons = [3]
+		HeroUnit.Cls.FAIRY:
+			allowed_weapons = [2]
+	for weapon_id in weapon_cards.keys():
+		var shop_card := weapon_cards[weapon_id] as Control
+		if shop_card != null:
+			shop_card.visible = int(weapon_id) in allowed_weapons
+	for weapon_id in weapon_inventory_cards.keys():
+		var inventory_card := weapon_inventory_cards[weapon_id] as Control
+		if inventory_card != null:
+			inventory_card.visible = int(weapon_id) in allowed_weapons
+	for weapon_id in weapon_buttons.keys():
+		var button := weapon_buttons[weapon_id] as Button
+		var card := weapon_cards[weapon_id] as PanelContainer
+		var is_unlocked: bool = weapon_id in MetaProgression.unlocked_weapons
+		var is_pending: bool = MetaProgression.is_purchase_pending("weapon", weapon_id)
+		button.text = "Покупка..." if is_pending else ("Куплено" if is_unlocked else "Купить")
+		button.disabled = is_unlocked or is_pending
+		card.add_theme_stylebox_override("panel", _wing_card_style(is_unlocked))
+	for weapon_id in weapon_inventory_statuses.keys():
+		var status_label := weapon_inventory_statuses[weapon_id] as Label
+		var owned: bool = weapon_id in MetaProgression.unlocked_weapons
+		var weapon_character := _weapon_character_key(int(weapon_id))
+		var enabled: bool = MetaProgression.is_weapon_enabled(weapon_character)
+		status_label.text = "Надето" if owned and enabled else ("Куплено" if owned else "В магазине")
+		status_label.add_theme_color_override("font_color", GOLD if owned else Color(0.62, 0.65, 0.72))
+		var button := weapon_inventory_buttons.get(weapon_id) as Button
+		if button != null:
+			button.text = "Снять" if owned and enabled else "Надеть"
+			button.disabled = not owned
+	var hero_key: String = ["warrior", "mage", "fairy"][selected_class]
+	var legendary_id := int([1, 3, 2][selected_class])
+	var legendary_owned: bool = legendary_id in MetaProgression.unlocked_weapons
+	var legendary_active: bool = legendary_owned and MetaProgression.is_weapon_enabled(hero_key)
+	var default_active := not legendary_active
+	if default_weapon_icon != null:
+		default_weapon_icon.texture = [GEAR_1H_SWORD_ICON, SHOP_WAND_ICON, GEAR_1H_CROSSBOW_ICON][selected_class]
+	if default_weapon_status != null:
+		default_weapon_status.text = "Надето" if default_active else "Стандартное"
+		default_weapon_status.add_theme_color_override("font_color", Color(0.58, 0.9, 0.64) if default_active else Color(0.62, 0.65, 0.72))
+	if default_weapon_button != null:
+		default_weapon_button.text = "Надето" if default_active else "Надеть"
+		default_weapon_button.disabled = default_active
+	if default_weapon_card != null:
+		default_weapon_card.add_theme_stylebox_override("panel", _wing_card_style(default_active))
+
+
+func _on_purchase_updated(success: bool, purchase_type: String, item_id: int, _new_shards: int) -> void:
+	_refresh_wing_shop()
+	_refresh_weapon_shop()
+	_refresh_player_menu()
+	if success:
+		_show_purchase_success(purchase_type, item_id)
+	else:
+		_show_info("Сервер не подтвердил покупку. Проверь баланс и подключение.")
+
+
+func _on_profile_updated() -> void:
+	if MetaProgression.player_id > 0 and not MetaProgression.player_nickname.is_empty():
+		_save_player_id(MetaProgression.player_id)
+	_refresh_wing_shop()
+	_refresh_weapon_shop()
+	_refresh_player_profile()
+	_refresh_player_menu()
+
+
+func _wing_card_style(is_owned: bool) -> StyleBoxFlat:
+	if is_owned:
+		var selected_style := _panel_style(Color(1.0, 0.82, 0.42, 1.0), Color(0.15, 0.115, 0.05, 0.98))
+		selected_style.set_border_width_all(3)
+		return selected_style
+	return _panel_style(Color(0.38, 0.46, 0.62, 0.8), Color(0.055, 0.07, 0.105, 0.98))
+
+
+func _build_player_menu() -> void:
+	player_menu_overlay = ColorRect.new()
+	player_menu_overlay.name = "PlayerMenuOverlay"
+	player_menu_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	player_menu_overlay.color = Color(0.005, 0.008, 0.018, 0.86)
+	player_menu_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_menu_overlay.visible = false
+	player_menu_overlay.z_index = 30
+	add_child(player_menu_overlay)
+
+	var panel := PanelContainer.new()
+	panel.name = "PlayerMenuPanel"
+	panel.anchor_left = 0.045
+	panel.anchor_top = 0.07
+	panel.anchor_right = 0.955
+	panel.anchor_bottom = 0.93
+	panel.add_theme_stylebox_override("panel", _panel_style(Color(0.78, 0.62, 0.32), Color(0.035, 0.045, 0.07, 0.99)))
+	player_menu_overlay.add_child(panel)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 12)
+	panel.add_child(margin)
+
+	var layout := VBoxContainer.new()
+	layout.add_theme_constant_override("separation", 10)
+	margin.add_child(layout)
+
+	var header := HBoxContainer.new()
+	layout.add_child(header)
+	var title := _make_label("ИНВЕНТАРЬ", 25, GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var report_button := _make_action_button("Пожаловаться", false)
+	report_button.name = "ReportPlayerButton"
+	report_button.custom_minimum_size = Vector2(150, 44)
+	report_button.add_theme_font_size_override("font_size", 14)
+	report_button.pressed.connect(_open_report_form)
+	header.add_child(report_button)
+	var close_button := _make_action_button("×", false)
+	close_button.custom_minimum_size = Vector2(46, 44)
+	close_button.add_theme_font_size_override("font_size", 25)
+	close_button.pressed.connect(_close_player_menu)
+	header.add_child(close_button)
+
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	columns.add_theme_constant_override("separation", 12)
+	layout.add_child(columns)
+
+	var profile_panel := PanelContainer.new()
+	profile_panel.name = "PlayerMenuProfile"
+	profile_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	profile_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	profile_panel.custom_minimum_size = Vector2(260, 0)
+	profile_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.4, 0.48, 0.63, 0.8), Color(0.045, 0.055, 0.085, 0.97)))
+	columns.add_child(profile_panel)
+	var profile_content := VBoxContainer.new()
+	profile_content.add_theme_constant_override("separation", 9)
+	profile_panel.add_child(profile_content)
+	var profile_title := _make_label("ПРОФИЛЬ", 19, GOLD)
+	profile_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_content.add_child(profile_title)
+	var nickname_row := HBoxContainer.new()
+	nickname_row.add_theme_constant_override("separation", 6)
+	profile_content.add_child(nickname_row)
+	nickname_display_label = _make_label(MetaProgression.player_nickname, 18, PALE)
+	nickname_display_label.name = "NicknameDisplay"
+	nickname_display_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nickname_display_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nickname_display_label.clip_text = true
+	nickname_row.add_child(nickname_display_label)
+	var change_nickname_button := _make_action_button("Сменить ник", false)
+	change_nickname_button.name = "NicknameChangeButton"
+	change_nickname_button.custom_minimum_size = Vector2(140, 42)
+	change_nickname_button.add_theme_font_size_override("font_size", 14)
+	change_nickname_button.pressed.connect(_open_nickname_popup)
+	nickname_row.add_child(change_nickname_button)
+	nickname_status_label = _make_label("", 15, Color(0.58, 0.9, 0.64))
+	nickname_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_content.add_child(nickname_status_label)
+	var nickname_cost_row := HBoxContainer.new()
+	nickname_cost_row.add_theme_constant_override("separation", 4)
+	profile_content.add_child(nickname_cost_row)
+	nickname_cost_label = _make_label("Первый ник — бесплатно", 13, Color(0.76, 0.8, 0.89))
+	nickname_cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nickname_cost_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	nickname_cost_row.add_child(nickname_cost_label)
+	nickname_cost_icon = _shard_icon(20)
+	nickname_cost_icon.visible = false
+	nickname_cost_row.add_child(nickname_cost_icon)
+	menu_shard_label = _make_label("Баланс: 0", 13, Color(0.43, 0.84, 1.0))
+	menu_shard_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var cost_spacer := Control.new()
+	cost_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nickname_cost_row.add_child(cost_spacer)
+	nickname_cost_row.add_child(menu_shard_label)
+	nickname_cost_row.add_child(_shard_icon(20))
+	var profile_divider := ColorRect.new()
+	profile_divider.custom_minimum_size = Vector2(0, 1)
+	profile_divider.color = Color(GOLD.r, GOLD.g, GOLD.b, 0.32)
+	profile_content.add_child(profile_divider)
+	menu_level_label = _make_label("Уровень 1", 19, PALE)
+	menu_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_content.add_child(menu_level_label)
+	menu_xp_bar = ProgressBar.new()
+	menu_xp_bar.name = "PlayerMenuExperienceBar"
+	menu_xp_bar.custom_minimum_size = Vector2(0, 16)
+	menu_xp_bar.min_value = 0
+	menu_xp_bar.max_value = 1000
+	menu_xp_bar.show_percentage = false
+	var xp_background := StyleBoxFlat.new()
+	xp_background.bg_color = Color(0.08, 0.09, 0.13)
+	xp_background.set_corner_radius_all(6)
+	xp_background.set_border_width_all(1)
+	xp_background.border_color = Color(0.62, 0.72, 0.9, 0.85)
+	var xp_fill := StyleBoxFlat.new()
+	xp_fill.bg_color = Color(0.46, 0.74, 1.0)
+	xp_fill.set_corner_radius_all(5)
+	menu_xp_bar.add_theme_stylebox_override("background", xp_background)
+	menu_xp_bar.add_theme_stylebox_override("fill", xp_fill)
+	profile_content.add_child(menu_xp_bar)
+	menu_xp_remaining_label = _make_label("До следующего уровня: 1000 XP", 16, Color(0.76, 0.8, 0.89))
+	menu_xp_remaining_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_content.add_child(menu_xp_remaining_label)
+	var reward_row := HBoxContainer.new()
+	reward_row.add_theme_constant_override("separation", 5)
+	menu_next_reward_label = _make_label("Награда: 75", 16, Color(0.43, 0.84, 1.0))
+	menu_next_reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	reward_row.add_child(menu_next_reward_label)
+	reward_row.add_child(_shard_icon(18))
+	profile_content.add_child(reward_row)
+	var skills_title := _make_label("СКИЛЛЫ", 16, GOLD)
+	skills_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_content.add_child(skills_title)
+	skills_info_box = VBoxContainer.new()
+	skills_info_box.name = "SkillInfoBox"
+	skills_info_box.add_theme_constant_override("separation", 4)
+	profile_content.add_child(skills_info_box)
+	var stats_title := _make_label("СТАТИСТИКА", 16, GOLD)
+	stats_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	profile_content.add_child(stats_title)
+	var stats_tabs := HBoxContainer.new()
+	stats_tabs.add_theme_constant_override("separation", 4)
+	profile_content.add_child(stats_tabs)
+	var tab_defs := [["all", "Всё время"], ["last", "Последний бой"], ["session", "Сессия"]]
+	for tab_def in tab_defs:
+		var tab_button := _make_action_button(String(tab_def[1]), false)
+		tab_button.custom_minimum_size = Vector2(0, 28)
+		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_button.add_theme_font_size_override("font_size", 13)
+		tab_button.pressed.connect(_set_stats_tab.bind(String(tab_def[0])))
+		stats_tabs.add_child(tab_button)
+		stats_tab_buttons[String(tab_def[0])] = tab_button
+	stats_box = VBoxContainer.new()
+	stats_box.name = "PlayerStats"
+	stats_box.add_theme_constant_override("separation", 2)
+	profile_content.add_child(stats_box)
+
+	var hero_panel := PanelContainer.new()
+	hero_panel.name = "PlayerMenuHero"
+	hero_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	hero_panel.custom_minimum_size = Vector2(280, 0)
+	hero_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.57, 0.48, 0.31, 0.8), Color(0.025, 0.032, 0.05, 0.98)))
+	columns.add_child(hero_panel)
+	var hero_content := VBoxContainer.new()
+	hero_content.add_theme_constant_override("separation", 8)
+	hero_panel.add_child(hero_content)
+	var hero_selector := HBoxContainer.new()
+	hero_selector.name = "HeroSelector"
+	hero_selector.alignment = BoxContainer.ALIGNMENT_CENTER
+	hero_selector.add_theme_constant_override("separation", 8)
+	hero_content.add_child(hero_selector)
+	var previous_hero_button := _make_action_button("◀", false)
+	previous_hero_button.name = "PreviousHeroButton"
+	previous_hero_button.custom_minimum_size = Vector2(46, 40)
+	previous_hero_button.add_theme_font_size_override("font_size", 19)
+	previous_hero_button.pressed.connect(_cycle_selected_hero.bind(-1))
+	hero_selector.add_child(previous_hero_button)
+	menu_hero_name_label = _make_label("Воин", 20, PALE)
+	menu_hero_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hero_selector.add_child(menu_hero_name_label)
+	var next_hero_button := _make_action_button("▶", false)
+	next_hero_button.name = "NextHeroButton"
+	next_hero_button.custom_minimum_size = Vector2(46, 40)
+	next_hero_button.add_theme_font_size_override("font_size", 19)
+	next_hero_button.pressed.connect(_cycle_selected_hero.bind(1))
+	hero_selector.add_child(next_hero_button)
+	var portrait_frame := PanelContainer.new()
+	portrait_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	portrait_frame.add_theme_stylebox_override("panel", _panel_style(Color(0.24, 0.27, 0.34), Color(0.01, 0.014, 0.025)))
+	hero_content.add_child(portrait_frame)
+	var preview_container := SubViewportContainer.new()
+	preview_container.name = "SelectedHeroPreview"
+	preview_container.custom_minimum_size = Vector2(0, 280)
+	preview_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	preview_container.stretch = true
+	preview_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_frame.add_child(preview_container)
+	preview_viewport = SubViewport.new()
+	preview_viewport.name = "HeroPreviewViewport"
+	preview_viewport.own_world_3d = true
+	preview_viewport.transparent_bg = true
+	preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	preview_container.add_child(preview_viewport)
+	preview_root = Node3D.new()
+	preview_root.name = "PreviewRoot"
+	preview_viewport.add_child(preview_root)
+	_build_hero_preview_stage()
+
+	var wardrobe_panel := PanelContainer.new()
+	wardrobe_panel.name = "PlayerMenuWardrobe"
+	wardrobe_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wardrobe_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	wardrobe_panel.custom_minimum_size = Vector2(280, 0)
+	wardrobe_panel.add_theme_stylebox_override("panel", _panel_style(Color(0.4, 0.48, 0.63, 0.8), Color(0.045, 0.055, 0.085, 0.97)))
+	columns.add_child(wardrobe_panel)
+	var wardrobe_content := VBoxContainer.new()
+	wardrobe_content.add_theme_constant_override("separation", 9)
+	wardrobe_panel.add_child(wardrobe_content)
+	var inventory_tab := _make_action_button("ИНВЕНТАРЬ", true)
+	inventory_tab.custom_minimum_size = Vector2(0, 42)
+	inventory_tab.disabled = true
+	wardrobe_content.add_child(inventory_tab)
+	var inventory_grid := GridContainer.new()
+	inventory_grid.name = "LegendaryWeaponInventory"
+	inventory_grid.columns = 2
+	inventory_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inventory_grid.add_theme_constant_override("h_separation", 8)
+	inventory_grid.add_theme_constant_override("v_separation", 8)
+	wardrobe_content.add_child(inventory_grid)
+	default_weapon_card = PanelContainer.new()
+	default_weapon_card.name = "DefaultWeaponCard"
+	default_weapon_card.custom_minimum_size = Vector2(110, 140)
+	default_weapon_card.add_theme_stylebox_override("panel", _panel_style(Color(0.34, 0.37, 0.44), Color(0.065, 0.072, 0.09, 0.92)))
+	inventory_grid.add_child(default_weapon_card)
+	var default_content := VBoxContainer.new()
+	default_content.add_theme_constant_override("separation", 5)
+	default_weapon_card.add_child(default_content)
+	default_weapon_icon = TextureRect.new()
+	default_weapon_icon.texture = GEAR_1H_SWORD_ICON
+	default_weapon_icon.custom_minimum_size = Vector2(0, 52)
+	default_weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	default_weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	default_weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	default_content.add_child(default_weapon_icon)
+	default_weapon_name_label = _make_label("Стандартное оружие", 12, PALE)
+	default_content.add_child(default_weapon_name_label)
+	default_weapon_status = _make_label("Надето", 12, Color(0.58, 0.9, 0.64))
+	default_content.add_child(default_weapon_status)
+	default_weapon_button = _make_action_button("Надето", false)
+	default_weapon_button.custom_minimum_size = Vector2(0, 28)
+	default_weapon_button.add_theme_font_size_override("font_size", 11)
+	default_weapon_button.pressed.connect(_on_default_weapon_pressed)
+	default_content.add_child(default_weapon_button)
+	var weapon_specs := [
+		{"id": 1, "name": "Двуручный меч", "icon": SHOP_2H_SWORD_ICON},
+		{"id": 2, "name": "Тяжёлый арбалет", "icon": SHOP_2H_CROSSBOW_ICON},
+		{"id": 3, "name": "Посох волшебника", "icon": GEAR_STAFF_ICON},
+	]
+	for spec in weapon_specs:
+		var weapon_id: int = spec["id"]
+		var weapon_card := PanelContainer.new()
+		weapon_card.name = "LegendaryWeapon%d" % weapon_id
+		weapon_card.custom_minimum_size = Vector2(110, 140)
+		weapon_card.add_theme_stylebox_override("panel", _panel_style(Color(0.34, 0.37, 0.44), Color(0.065, 0.072, 0.09, 0.92)))
+		inventory_grid.add_child(weapon_card)
+		var weapon_content := VBoxContainer.new()
+		weapon_content.add_theme_constant_override("separation", 5)
+		weapon_card.add_child(weapon_content)
+		var weapon_icon := TextureRect.new()
+		weapon_icon.texture = spec["icon"]
+		weapon_icon.custom_minimum_size = Vector2(0, 52)
+		weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		weapon_content.add_child(weapon_icon)
+		weapon_content.add_child(_make_label(spec["name"], 12, PALE))
+		var weapon_status := _make_label("В магазине", 12, Color(0.62, 0.65, 0.72))
+		weapon_content.add_child(weapon_status)
+		var weapon_button := _make_action_button("Купить", false)
+		weapon_button.name = "WeaponInventoryButton%d" % weapon_id
+		weapon_button.custom_minimum_size = Vector2(0, 28)
+		weapon_button.add_theme_font_size_override("font_size", 11)
+		weapon_button.pressed.connect(_on_inventory_weapon_pressed.bind(weapon_id))
+		weapon_content.add_child(weapon_button)
+		weapon_inventory_statuses[weapon_id] = weapon_status
+		weapon_inventory_buttons[weapon_id] = weapon_button
+		weapon_inventory_cards[weapon_id] = weapon_card
+	# Крылья временно убраны из инвентаря.
+	_refresh_player_menu()
+
+
+func _build_hero_preview_stage() -> void:
+	if preview_root == null:
+		return
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_CLEAR_COLOR
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.6, 0.68, 0.85)
+	environment.ambient_light_energy = 0.7
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var world := WorldEnvironment.new()
+	world.environment = environment
+	preview_root.add_child(world)
+	var key := DirectionalLight3D.new()
+	key.light_color = Color(1.0, 0.93, 0.8)
+	key.light_energy = 1.7
+	key.rotation_degrees = Vector3(-35.0, -30.0, 0.0)
+	key.shadow_enabled = true
+	preview_root.add_child(key)
+	var rim := DirectionalLight3D.new()
+	rim.light_color = Color(0.5, 0.75, 1.0)
+	rim.light_energy = 1.1
+	rim.rotation_degrees = Vector3(-20.0, 150.0, 0.0)
+	preview_root.add_child(rim)
+	var ground := MeshInstance3D.new()
+	var disk := CylinderMesh.new()
+	disk.top_radius = 1.25
+	disk.bottom_radius = 1.25
+	disk.height = 0.03
+	ground.mesh = disk
+	ground.position.y = -0.02
+	var ground_material := StandardMaterial3D.new()
+	ground_material.albedo_color = Color(0.08, 0.09, 0.13)
+	ground_material.roughness = 0.95
+	ground.material_override = ground_material
+	preview_root.add_child(ground)
+	preview_camera = Camera3D.new()
+	preview_camera.fov = 34.0
+	preview_camera.look_at_from_position(Vector3(0.0, 1.15, 4.4), Vector3(0.0, 1.05, 0.0), Vector3.UP)
+	preview_root.add_child(preview_camera)
+	preview_camera.current = true
+
+
+func _refresh_hero_preview() -> void:
+	if preview_root == null:
+		return
+	var character_key: String = ["warrior", "mage", "fairy"][selected_class]
+	var signature := "%d:%s" % [selected_class, str(MetaProgression.is_weapon_enabled(character_key))]
+	if preview_hero != null and is_instance_valid(preview_hero) and preview_class == selected_class and preview_weapon_signature == signature:
+		return
+	preview_class = selected_class
+	preview_weapon_signature = signature
+	if preview_hero != null and is_instance_valid(preview_hero):
+		preview_hero.queue_free()
+	preview_hero = HeroUnit.new()
+	preview_root.add_child(preview_hero)
+	preview_hero.setup(null, selected_class, 0, false)
+	preview_hero.set_physics_process(false)
+	preview_hero.position = Vector3.ZERO
+	preview_hero.visual.rotation.y = PI
+	var preview_scale := float([1.0, 0.8, 0.78][selected_class])
+	var preview_distance := float([4.4, 4.8, 4.6][selected_class])
+	preview_hero.scale = Vector3.ONE * preview_scale
+	if preview_camera != null:
+		preview_camera.look_at_from_position(Vector3(0.0, 1.15, preview_distance), Vector3(0.0, 1.05, 0.0), Vector3.UP)
+	preview_hero.health_back.visible = false
+	preview_hero.health_fill.visible = false
+	preview_hero.health_label.visible = false
+	preview_hero.name_label.visible = false
+	var ring := preview_hero.visual.get_node_or_null("TeamRing")
+	if ring != null:
+		ring.visible = false
+
+
+func _build_wing_inventory_cards(inventory_grid: GridContainer) -> void:
+	var names := ["Белые крылья", "Золотые крылья", "Чёрные крылья", "Демонические крылья"]
+	var tints := [Color.WHITE, Color(1.0, 0.84, 0.45), Color(0.45, 0.42, 0.5), Color(0.85, 0.42, 0.4)]
+	for wing_id in range(1, 5):
+		var card := PanelContainer.new()
+		card.name = "WingInventoryCard%d" % wing_id
+		card.custom_minimum_size = Vector2(110, 150)
+		card.add_theme_stylebox_override("panel", _panel_style(Color(0.34, 0.37, 0.44), Color(0.065, 0.072, 0.09, 0.92)))
+		inventory_grid.add_child(card)
+		var content := VBoxContainer.new()
+		content.add_theme_constant_override("separation", 4)
+		card.add_child(content)
+		var icon := TextureRect.new()
+		icon.texture = SHOP_WING_ICON
+		icon.modulate = tints[wing_id - 1]
+		icon.custom_minimum_size = Vector2(0, 46)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content.add_child(icon)
+		content.add_child(_make_label(names[wing_id - 1], 11, PALE))
+		var status := _make_label("Не куплено", 11, Color(0.62, 0.65, 0.72))
+		content.add_child(status)
+		var button := _make_action_button("Купить", false)
+		button.name = "WingInventoryButton%d" % wing_id
+		button.custom_minimum_size = Vector2(0, 28)
+		button.add_theme_font_size_override("font_size", 11)
+		button.pressed.connect(_on_inventory_wing_pressed.bind(wing_id))
+		content.add_child(button)
+		wing_inventory_cards[wing_id] = card
+		wing_inventory_statuses[wing_id] = status
+		wing_inventory_buttons[wing_id] = button
+
+
+func _refresh_wing_inventory() -> void:
+	if wing_inventory_cards.is_empty():
+		return
+	var character_key: String = ["warrior", "mage", "fairy"][selected_class]
+	var equipped := MetaProgression.get_equipped_wing(character_key)
+	for wing_id in wing_inventory_cards.keys():
+		var card := wing_inventory_cards[wing_id] as PanelContainer
+		var status := wing_inventory_statuses[wing_id] as Label
+		var button := wing_inventory_buttons[wing_id] as Button
+		var owned: bool = wing_id in MetaProgression.unlocked_wings
+		card.visible = owned
+		if not owned:
+			continue
+		var is_equipped: bool = equipped == int(wing_id)
+		status.text = "Надето" if is_equipped else "Куплено"
+		status.add_theme_color_override("font_color", Color(0.58, 0.9, 0.64) if is_equipped else GOLD)
+		button.text = "Снять" if is_equipped else "Надеть"
+		button.disabled = false
+		card.add_theme_stylebox_override("panel", _wing_card_style(is_equipped))
+
+
+func _on_default_weapon_pressed() -> void:
+	var character_key: String = ["warrior", "mage", "fairy"][selected_class]
+	MetaProgression.set_weapon_enabled(character_key, false)
+	_refresh_weapon_shop()
+	_refresh_player_menu()
+
+
+func _on_inventory_weapon_pressed(weapon_id: int) -> void:
+	if not weapon_id in MetaProgression.unlocked_weapons:
+		_open_shard_shop()
+		return
+	var weapon_character := _weapon_character_key(weapon_id)
+	MetaProgression.set_weapon_enabled(weapon_character, not MetaProgression.is_weapon_enabled(weapon_character))
+	_refresh_weapon_shop()
+	_refresh_player_menu()
+
+
+func _on_inventory_wing_pressed(wing_id: int) -> void:
+	if not wing_id in MetaProgression.unlocked_wings:
+		_open_shard_shop()
+		return
+	var character_key: String = ["warrior", "mage", "fairy"][selected_class]
+	var is_equipped: bool = MetaProgression.get_equipped_wing(character_key) == wing_id
+	MetaProgression.equip_wing(0 if is_equipped else wing_id, character_key)
+	_refresh_wing_inventory()
+
+
+func _build_nickname_popup() -> void:
+	nickname_popup_overlay = ColorRect.new()
+	nickname_popup_overlay.name = "NicknamePopupOverlay"
+	nickname_popup_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	nickname_popup_overlay.color = Color(0.005, 0.008, 0.018, 0.82)
+	nickname_popup_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	nickname_popup_overlay.visible = false
+	nickname_popup_overlay.z_index = 38
+	add_child(nickname_popup_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	nickname_popup_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.name = "NicknamePopupPanel"
+	panel.custom_minimum_size = Vector2(460, 0)
+	panel.add_theme_stylebox_override("panel", _panel_style(GOLD, Color(0.035, 0.045, 0.07, 0.99)))
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	margin.add_child(content)
+	var header := HBoxContainer.new()
+	content.add_child(header)
+	var title := _make_label("СМЕНА НИКА", 22, GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close_button := _make_action_button("×", false)
+	close_button.custom_minimum_size = Vector2(42, 40)
+	close_button.add_theme_font_size_override("font_size", 22)
+	close_button.pressed.connect(_close_nickname_popup)
+	header.add_child(close_button)
+	var hint := _make_label("Никнейм видят все игроки. От 3 до 12 символов.", 15, Color(0.76, 0.8, 0.89))
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(hint)
+	nickname_line_edit = LineEdit.new()
+	nickname_line_edit.name = "NicknamePopupInput"
+	nickname_line_edit.placeholder_text = "Введите никнейм"
+	nickname_line_edit.max_length = 12
+	nickname_line_edit.text = MetaProgression.player_nickname
+	nickname_line_edit.custom_minimum_size = Vector2(0, 46)
+	nickname_line_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nickname_line_edit.mouse_filter = Control.MOUSE_FILTER_STOP
+	nickname_line_edit.focus_mode = Control.FOCUS_ALL
+	nickname_line_edit.caret_blink = true
+	nickname_line_edit.add_theme_font_override("font", font)
+	nickname_line_edit.add_theme_font_size_override("font_size", 20)
+	nickname_line_edit.text_submitted.connect(_on_nickname_submitted)
+	content.add_child(nickname_line_edit)
+	nickname_popup_status_label = _make_label("", 15, Color(0.58, 0.9, 0.64))
+	nickname_popup_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nickname_popup_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(nickname_popup_status_label)
+	nickname_popup_cost_label = _make_label("", 14, Color(0.76, 0.8, 0.89))
+	nickname_popup_cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var popup_cost_row := HBoxContainer.new()
+	popup_cost_row.add_theme_constant_override("separation", 5)
+	popup_cost_row.add_child(nickname_popup_cost_label)
+	nickname_popup_cost_icon = _shard_icon(22)
+	popup_cost_row.add_child(nickname_popup_cost_icon)
+	content.add_child(popup_cost_row)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_child(buttons)
+	var cancel_button := _make_action_button("Отмена", false)
+	cancel_button.custom_minimum_size = Vector2(150, 46)
+	cancel_button.add_theme_font_size_override("font_size", 17)
+	cancel_button.pressed.connect(_close_nickname_popup)
+	buttons.add_child(cancel_button)
+	var save_button := _make_action_button("Сохранить", true)
+	save_button.custom_minimum_size = Vector2(170, 46)
+	save_button.add_theme_font_size_override("font_size", 17)
+	save_button.pressed.connect(_save_player_nickname)
+	buttons.add_child(save_button)
+
+
+func _open_nickname_popup() -> void:
+	if nickname_popup_overlay == null or nickname_line_edit == null:
+		return
+	nickname_line_edit.text = MetaProgression.player_nickname
+	nickname_popup_status_label.text = ""
+	if MetaProgression.nickname_custom:
+		nickname_popup_cost_label.text = "Смена ника стоит %d осколков" % NICKNAME_CHANGE_COST
+		nickname_popup_cost_label.add_theme_color_override("font_color", Color(0.95, 0.76, 0.38))
+		nickname_popup_cost_icon.visible = true
+	else:
+		nickname_popup_cost_label.text = "Первый ник — бесплатно"
+		nickname_popup_cost_label.add_theme_color_override("font_color", Color(0.58, 0.9, 0.64))
+		nickname_popup_cost_icon.visible = false
+	nickname_popup_overlay.visible = true
+	nickname_line_edit.call_deferred("grab_focus")
+
+
+func _close_nickname_popup() -> void:
+	if nickname_popup_overlay != null:
+		nickname_popup_overlay.visible = false
+	if nickname_line_edit != null:
+		nickname_line_edit.release_focus()
+
+
+func _on_nickname_submitted(_text: String) -> void:
+	_save_player_nickname()
+
+
+func _set_nickname_status(message: String, color: Color) -> void:
+	if nickname_status_label != null:
+		nickname_status_label.text = message
+		nickname_status_label.add_theme_color_override("font_color", color)
+	if nickname_popup_status_label != null:
+		nickname_popup_status_label.text = message
+		nickname_popup_status_label.add_theme_color_override("font_color", color)
+
+
+func _open_player_menu() -> void:
+	_refresh_player_menu()
+	player_menu_overlay.visible = true
+	if MetaProgression.player_id <= 0:
+		_retry_registration()
+
+
+func _retry_registration() -> void:
+	if MetaProgression.player_id > 0:
+		return
+	if MetaProgression.player_nickname.is_empty():
+		MetaProgression.player_nickname = _generate_guest_nickname()
+	MetaProgression.register_player(MetaProgression.player_nickname)
+
+
+func _generate_guest_nickname() -> String:
+	return "Игрок %04d" % randi_range(1000, 9999)
+
+
+func _close_player_menu() -> void:
+	player_menu_overlay.visible = false
+	_close_nickname_popup()
+
+
+func _save_player_nickname() -> void:
+	if nickname_line_edit == null:
+		return
+	var nickname := nickname_line_edit.text.strip_edges()
+	if nickname.length() < 3 or nickname.length() > 12:
+		_set_nickname_status("Введите от 3 до 12 символов.", Color(1.0, 0.48, 0.42))
+		return
+	if ProfanityFilter.contains(nickname):
+		_set_nickname_status("Ник содержит недопустимые слова.", Color(1.0, 0.48, 0.42))
+		return
+	if nickname == MetaProgression.player_nickname:
+		_set_nickname_status("Ник не изменился.", Color(0.76, 0.8, 0.89))
+		return
+	if MetaProgression.player_id <= 0:
+		pending_nickname = nickname
+		MetaProgression.register_player(nickname)
+		_set_nickname_status("Регистрируем профиль на сервере...", Color(0.58, 0.9, 0.64))
+		return
+	if MetaProgression.nickname_custom and MetaProgression.sky_shards < NICKNAME_CHANGE_COST:
+		_set_nickname_status("Не хватает: %d" % NICKNAME_CHANGE_COST, Color(1.0, 0.48, 0.42))
+		MetaProgression.load_profile(MetaProgression.player_id)
+		return
+	if MetaProgression.nickname_custom:
+		_open_rename_confirm(nickname)
+		return
+	_perform_rename(nickname)
+
+
+func _perform_rename(nickname: String) -> void:
+	NetworkClient.rename_player(MetaProgression.player_id, nickname)
+	_set_nickname_status("Сохраняем ник на сервере...", Color(0.58, 0.9, 0.64))
+
+
+func _on_rename_completed(success: bool, nickname: String, error: String, charged: bool, cost: int, new_shards: int) -> void:
+	if not is_inside_tree():
+		return
+	if success:
+		MetaProgression.player_nickname = nickname
+		MetaProgression.nickname_custom = true
+		if charged:
+			MetaProgression.sky_shards = maxi(0, new_shards)
+		_save_player_id(MetaProgression.player_id)
+		if nickname_line_edit != null:
+			nickname_line_edit.text = nickname
+		if charged:
+			_set_nickname_status("Ник изменён. Списано %d." % cost, Color(0.58, 0.9, 0.64))
+		else:
+			_set_nickname_status("Ник сохранён.", Color(0.58, 0.9, 0.64))
+		_close_nickname_popup()
+		_refresh_player_profile()
+		_refresh_player_menu()
+		_refresh_wing_shop()
+	else:
+		if error == "Not enough shards":
+			_set_nickname_status("Не хватает: %d" % NICKNAME_CHANGE_COST, Color(1.0, 0.48, 0.42))
+			MetaProgression.load_profile(MetaProgression.player_id)
+		else:
+			_set_nickname_status("Не удалось: %s" % _localize_nickname_error(error), Color(1.0, 0.48, 0.42))
+
+
+func _localize_nickname_error(error: String) -> String:
+	match error:
+		"Nickname already taken":
+			return "этот ник уже занят, выбери другой."
+		"Nickname must be 3 to 12 characters":
+			return "ник должен быть от 3 до 12 символов."
+		"Nickname contains forbidden words":
+			return "ник содержит недопустимые слова."
+		"Player not found":
+			return "профиль не найден, перезапусти игру."
+		"Not enough shards":
+			return "не хватает %d на смену ника." % NICKNAME_CHANGE_COST
+		"Нет связи с сервером":
+			return "сервер недоступен, попробуй позже."
+		_:
+			return error
+
+
+func _load_player_id() -> int:
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		return 0
+	return maxi(0, int(config.get_value("profile", "player_id", 0)))
+
+
+func _load_player_nickname() -> String:
+	var config := ConfigFile.new()
+	if config.load(SAVE_PATH) != OK:
+		return ""
+	return String(config.get_value("profile", "nickname", ""))
+
+
+func _save_player_id(player_id: int) -> void:
+	var config := ConfigFile.new()
+	config.load(SAVE_PATH)
+	config.set_value("profile", "player_id", player_id)
+	config.set_value("profile", "nickname", MetaProgression.player_nickname)
+	var error := config.save(SAVE_PATH)
+	if error != OK:
+		push_error("Не удалось сохранить ID профиля: %s" % error_string(error))
+
+
+func _on_registration_completed(success: bool, registered_player_id: int) -> void:
+	if success and registered_player_id > 0:
+		if not pending_nickname.is_empty():
+			MetaProgression.player_nickname = pending_nickname
+			pending_nickname = ""
+		_save_player_id(registered_player_id)
+		if nickname_line_edit != null:
+			nickname_line_edit.text = MetaProgression.player_nickname
+		_set_nickname_status("Профиль подключён.", Color(0.58, 0.9, 0.64))
+		_close_nickname_popup()
+		_refresh_player_menu()
+		return
+	if nickname_status_label == null:
+		return
+	if pending_nickname.is_empty() and MetaProgression.player_nickname.begins_with("Игрок ") and guest_attempts < 3:
+		guest_attempts += 1
+		MetaProgression.player_nickname = _generate_guest_nickname()
+		MetaProgression.register_player(MetaProgression.player_nickname)
+		_set_nickname_status("Пробуем другой временный ник...", Color(0.76, 0.8, 0.89))
+		return
+	_set_nickname_status("Регистрация не удалась: сервер недоступен или ник занят.", Color(1.0, 0.48, 0.42))
+
+
+func _build_rename_confirm() -> void:
+	rename_confirm_overlay = ColorRect.new()
+	rename_confirm_overlay.name = "RenameConfirmOverlay"
+	rename_confirm_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rename_confirm_overlay.color = Color(0.005, 0.008, 0.018, 0.78)
+	rename_confirm_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	rename_confirm_overlay.visible = false
+	rename_confirm_overlay.z_index = 40
+	add_child(rename_confirm_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rename_confirm_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.name = "RenameConfirmPanel"
+	panel.custom_minimum_size = Vector2(400, 0)
+	panel.add_theme_stylebox_override("panel", _panel_style(GOLD, Color(0.035, 0.045, 0.07, 0.99)))
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	margin.add_child(content)
+	var title := _make_label("СМЕНА НИКА", 22, GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	content.add_child(title)
+	rename_confirm_label = _make_label("", 17, PALE)
+	rename_confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	rename_confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(rename_confirm_label)
+	var cost_row := HBoxContainer.new()
+	cost_row.add_theme_constant_override("separation", 8)
+	cost_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_child(cost_row)
+	cost_row.add_child(_shard_icon(30))
+	var cost_label := _make_label(str(NICKNAME_CHANGE_COST), 22, Color(0.43, 0.84, 1.0))
+	cost_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	cost_row.add_child(cost_label)
+	var warning := _make_label("Спишутся сразу после подтверждения.", 13, Color(0.7, 0.74, 0.82))
+	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(warning)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_child(buttons)
+	var cancel_button := _make_action_button("Отмена", false)
+	cancel_button.custom_minimum_size = Vector2(150, 46)
+	cancel_button.add_theme_font_size_override("font_size", 17)
+	cancel_button.pressed.connect(_close_rename_confirm)
+	buttons.add_child(cancel_button)
+	var confirm_button := _make_action_button("Сменить", true)
+	confirm_button.custom_minimum_size = Vector2(150, 46)
+	confirm_button.add_theme_font_size_override("font_size", 17)
+	confirm_button.pressed.connect(_confirm_rename)
+	buttons.add_child(confirm_button)
+
+
+func _open_rename_confirm(nickname: String) -> void:
+	pending_rename_nickname = nickname
+	rename_confirm_label.text = "Новый ник: «%s»" % nickname
+	rename_confirm_overlay.visible = true
+
+
+func _close_rename_confirm() -> void:
+	pending_rename_nickname = ""
+	if rename_confirm_overlay != null:
+		rename_confirm_overlay.visible = false
+
+
+func _confirm_rename() -> void:
+	var nickname := pending_rename_nickname
+	_close_rename_confirm()
+	if not nickname.is_empty():
+		_perform_rename(nickname)
+
+
+func _build_report_form() -> void:
+	report_overlay = ColorRect.new()
+	report_overlay.name = "ReportFormOverlay"
+	report_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	report_overlay.color = Color(0.005, 0.008, 0.018, 0.82)
+	report_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	report_overlay.visible = false
+	report_overlay.z_index = 45
+	add_child(report_overlay)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	report_overlay.add_child(center)
+	var panel := PanelContainer.new()
+	panel.name = "ReportFormPanel"
+	panel.custom_minimum_size = Vector2(460, 0)
+	panel.add_theme_stylebox_override("panel", _panel_style(GOLD, Color(0.035, 0.045, 0.07, 0.99)))
+	center.add_child(panel)
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_top", 16)
+	margin.add_theme_constant_override("margin_bottom", 16)
+	panel.add_child(margin)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 10)
+	margin.add_child(content)
+	var header := HBoxContainer.new()
+	content.add_child(header)
+	var title := _make_label("ПОЖАЛОВАТЬСЯ", 22, GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var close_button := _make_action_button("×", false)
+	close_button.custom_minimum_size = Vector2(42, 40)
+	close_button.add_theme_font_size_override("font_size", 22)
+	close_button.pressed.connect(_close_report_form)
+	header.add_child(close_button)
+	var nickname_label := _make_label("Ник игрока", 15, PALE)
+	nickname_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	content.add_child(nickname_label)
+	report_nickname_edit = LineEdit.new()
+	report_nickname_edit.name = "ReportNickname"
+	report_nickname_edit.placeholder_text = "Ник (3–12 символов)"
+	report_nickname_edit.max_length = 12
+	report_nickname_edit.custom_minimum_size = Vector2(0, 42)
+	report_nickname_edit.add_theme_font_override("font", font)
+	content.add_child(report_nickname_edit)
+	var reason_label := _make_label("Причина", 15, PALE)
+	reason_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	content.add_child(reason_label)
+	report_reason_option = OptionButton.new()
+	report_reason_option.name = "ReportReason"
+	report_reason_option.custom_minimum_size = Vector2(0, 42)
+	report_reason_option.add_theme_font_override("font", font)
+	report_reason_option.add_theme_font_size_override("font_size", 15)
+	report_reason_option.add_item("Оскорбительный ник")
+	report_reason_option.add_item("Читы / нечестная игра")
+	report_reason_option.add_item("Другое")
+	content.add_child(report_reason_option)
+	report_status_label = _make_label("", 14, Color(0.76, 0.8, 0.89))
+	report_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	report_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	content.add_child(report_status_label)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 12)
+	content.add_child(buttons)
+	var cancel_button := _make_action_button("Отмена", false)
+	cancel_button.custom_minimum_size = Vector2(150, 46)
+	cancel_button.add_theme_font_size_override("font_size", 17)
+	cancel_button.pressed.connect(_close_report_form)
+	buttons.add_child(cancel_button)
+	report_submit_button = _make_action_button("Отправить", true)
+	report_submit_button.name = "ReportSubmit"
+	report_submit_button.custom_minimum_size = Vector2(150, 46)
+	report_submit_button.add_theme_font_size_override("font_size", 17)
+	report_submit_button.pressed.connect(_submit_report)
+	buttons.add_child(report_submit_button)
+
+
+func _open_report_form() -> void:
+	report_nickname_edit.text = ""
+	report_reason_option.select(0)
+	report_status_label.text = ""
+	report_status_label.add_theme_color_override("font_color", Color(0.76, 0.8, 0.89))
+	report_submit_button.disabled = false
+	report_overlay.visible = true
+	report_nickname_edit.grab_focus()
+
+
+func _close_report_form() -> void:
+	if report_overlay != null:
+		report_overlay.visible = false
+
+
+func _submit_report() -> void:
+	var nickname := report_nickname_edit.text.strip_edges()
+	if nickname.length() < 3 or nickname.length() > 12:
+		report_status_label.text = "Введите ник от 3 до 12 символов."
+		report_status_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.42))
+		return
+	if nickname == MetaProgression.player_nickname:
+		report_status_label.text = "Нельзя пожаловаться на себя."
+		report_status_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.42))
+		return
+	var reason := report_reason_option.get_item_text(report_reason_option.selected)
+	report_status_label.text = "Отправляем жалобу..."
+	report_status_label.add_theme_color_override("font_color", Color(0.76, 0.8, 0.89))
+	report_submit_button.disabled = true
+	NetworkClient.report_player(MetaProgression.player_id, nickname, reason)
+
+
+func _on_report_completed(success: bool, error: String) -> void:
+	if report_submit_button != null:
+		report_submit_button.disabled = false
+	if report_status_label == null:
+		return
+	if success:
+		report_status_label.text = "Жалоба отправлена. Спасибо!"
+		report_status_label.add_theme_color_override("font_color", Color(0.58, 0.9, 0.64))
+	else:
+		report_status_label.text = "Не удалось: %s" % _localize_report_error(error)
+		report_status_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.42))
+
+
+func _localize_report_error(error: String) -> String:
+	match error:
+		"Too many reports":
+			return "слишком много жалоб, попробуй позже."
+		"Player not found":
+			return "профиль не найден."
+		"Нет связи с сервером":
+			return "сервер недоступен, попробуй позже."
+		_:
+			return error
+
+
+func _refresh_player_menu() -> void:
+	if preview_root == null:
+		return
+	if nickname_display_label != null:
+		nickname_display_label.text = MetaProgression.player_nickname
+	if nickname_line_edit != null and nickname_popup_overlay != null and nickname_popup_overlay.visible and not nickname_line_edit.has_focus():
+		nickname_line_edit.text = MetaProgression.player_nickname
+	if nickname_cost_label != null:
+		if MetaProgression.nickname_custom:
+			nickname_cost_label.text = "Смена ника — %d осколков" % NICKNAME_CHANGE_COST
+			nickname_cost_label.add_theme_color_override("font_color", Color(0.95, 0.76, 0.38))
+			if nickname_cost_icon != null:
+				nickname_cost_icon.visible = true
+		else:
+			nickname_cost_label.text = "Первый ник — бесплатно"
+			nickname_cost_label.add_theme_color_override("font_color", Color(0.58, 0.9, 0.64))
+			if nickname_cost_icon != null:
+				nickname_cost_icon.visible = false
+	if menu_shard_label != null:
+		menu_shard_label.text = "Баланс: %d" % MetaProgression.sky_shards
+	var character_key: String = ["warrior", "mage", "fairy"][selected_class]
+	var character_level := int(MetaProgression.char_levels.get(character_key, 1))
+	var character_xp := int(MetaProgression.char_xps.get(character_key, 0))
+	menu_hero_name_label.text = HERO_NAMES[selected_class]
+	_refresh_hero_preview()
+	menu_level_label.text = "Уровень %d — %s" % [character_level, HERO_NAMES[selected_class]]
+	var max_xp := MetaProgression.get_xp_for_next_level(character_key)
+	menu_xp_bar.max_value = max_xp
+	menu_xp_bar.value = character_xp
+	if character_level >= MetaProgression.MAX_CHARACTER_LEVEL:
+		menu_xp_remaining_label.text = "До следующего уровня: максимальный уровень"
+		menu_next_reward_label.text = "Награда: —"
+	else:
+		menu_xp_remaining_label.text = "До следующего уровня: %d XP" % maxi(0, max_xp - character_xp)
+		menu_next_reward_label.text = "Награда: %d" % MetaProgression.get_shard_reward_for_level(character_level + 1)
+	_refresh_skill_info()
+	_refresh_stats()
+	_refresh_wing_inventory()
+
+
+func _refresh_skill_info() -> void:
+	if skills_info_box == null:
+		return
+	for child in skills_info_box.get_children():
+		skills_info_box.remove_child(child)
+		child.queue_free()
+	var abilities: Array = HeroUnit.CLASS_DATA[selected_class]["abilities"]
+	var descriptions: Array = SKILL_DESCRIPTIONS[selected_class]
+	for index in range(abilities.size()):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var icon := TextureRect.new()
+		icon.texture = SKILL_ICONS[selected_class][index]
+		icon.custom_minimum_size = Vector2(32, 32)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(icon)
+		var text_box := VBoxContainer.new()
+		text_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_box.add_theme_constant_override("separation", 0)
+		var title := _make_label("%s · %d с" % [String(abilities[index]["name"]), int(abilities[index]["cd"])], 16, PALE)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title.clip_text = true
+		text_box.add_child(title)
+		var description := _make_label(String(descriptions[index]), 14, Color(0.72, 0.76, 0.86))
+		description.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		text_box.add_child(description)
+		row.add_child(text_box)
+		skills_info_box.add_child(row)
+
+
+func _set_stats_tab(tab: String) -> void:
+	stats_tab = tab
+	_refresh_stats()
+
+
+func _refresh_stats() -> void:
+	if stats_box == null:
+		return
+	for key in stats_tab_buttons:
+		var tab_button: Button = stats_tab_buttons[key]
+		tab_button.add_theme_color_override("font_color", GOLD if key == stats_tab else PALE)
+	for child in stats_box.get_children():
+		stats_box.remove_child(child)
+		child.queue_free()
+	var stats := MetaProgression.stats_for(stats_tab)
+	var rows := [
+		["Урон", str(int(stats.get("damage", 0)))],
+		["Убийства", str(int(stats.get("kills", 0)))],
+		["Опыт", str(int(stats.get("xp", 0)))],
+	]
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 6)
+	for row in rows:
+		var key_label := _make_label(String(row[0]), 16, Color(0.7, 0.75, 0.84))
+		key_label.custom_minimum_size = Vector2(150, 24)
+		key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		grid.add_child(key_label)
+		var value_label := _make_label(String(row[1]), 16, PALE)
+		value_label.custom_minimum_size = Vector2(80, 24)
+		value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(value_label)
+	stats_box.add_child(grid)
+
+
+func _cycle_selected_hero(direction: int) -> void:
+	selected_class = wrapi(selected_class + direction, 0, HERO_NAMES.size())
+	_save_selection()
+	_refresh_selection()
+
+
+func _build_hero_cards() -> void:
+	_build_hero_card(0, false)
+	_build_hero_card(1, true)
+	_build_hero_card(2, false)
+
+
+func _build_hero_card(slot: int, is_center: bool) -> void:
+	var card := Button.new()
+	card.focus_mode = Control.FOCUS_NONE
+	card.clip_contents = true
+	if not is_center:
+		card.pressed.connect(_on_side_card_pressed.bind(slot))
+
+	card.name = "HeroCard%d" % slot
+	card.set_anchors_preset(Control.PRESET_CENTER)
+	card.anchor_left = 0.5
+	card.anchor_top = 0.5
+	card.anchor_right = 0.5
+	card.anchor_bottom = 0.5
+	var card_width := 260.0 if is_center else 160.0
+	var card_height := 400.0 if is_center else 260.0
+	var footer_height := 46.0 if is_center else 38.0
+	var frame_color: Color = CLASS_FRAME_COLORS.get(slot_classes[slot], GOLD)
+	card.custom_minimum_size = Vector2(card_width, card_height)
+	if is_center:
+		card.offset_left = -130.0
+		card.offset_top = -140.0
+		card.offset_right = 130.0
+		card.offset_bottom = 260.0
+		card.z_index = 2
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
+		var side_offset := -310.0 if slot == 0 else 150.0
+		card.offset_left = side_offset
+		card.offset_top = -135.0
+		card.offset_right = side_offset + 160.0
+		card.offset_bottom = 125.0
+		card.z_index = 1
+	card.add_theme_stylebox_override("normal", _card_style(is_center, false, frame_color))
+	card.add_theme_stylebox_override("hover", _card_style(is_center, not is_center, frame_color))
+	card.add_theme_stylebox_override("pressed", _card_style(is_center, not is_center, frame_color))
+	add_child(card)
+
+	var inset := 8.0
+	var image := TextureRect.new()
+	image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	image.offset_left = 0.0
+	image.offset_top = 0.0
+	image.offset_right = 0.0
+	image.offset_bottom = -(footer_height + inset)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var portrait_material := ShaderMaterial.new()
+	portrait_material.shader = preload("res://shaders/card_portrait.gdshader")
+	portrait_material.set_shader_parameter("rect_size", Vector2(card_width, card_height - footer_height - inset))
+	portrait_material.set_shader_parameter("corner_px", 16.0 if is_center else 12.0)
+	image.material = portrait_material
+	card.add_child(image)
+
+	var footer := Panel.new()
+	footer.name = "HeroFooter%d" % slot
+	footer.anchor_left = 0.0
+	footer.anchor_top = 1.0
+	footer.anchor_right = 1.0
+	footer.anchor_bottom = 1.0
+	footer.offset_left = inset
+	footer.offset_top = -(inset + footer_height)
+	footer.offset_right = -inset
+	footer.offset_bottom = -inset
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_theme_stylebox_override("panel", _card_footer_style(frame_color))
+	card.add_child(footer)
+
+	var name_label := _make_label("", 20 if is_center else 15, PALE)
+	name_label.name = "HeroName%d" % slot
+	name_label.anchor_left = 0.0
+	name_label.anchor_top = 0.0
+	name_label.anchor_right = 1.0
+	name_label.anchor_bottom = 1.0
+	name_label.offset_left = 4.0
+	name_label.offset_right = -4.0
+	name_label.offset_top = 2.0
+	name_label.offset_bottom = -2.0
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	footer.add_child(name_label)
+
+	var frame := Panel.new()
+	frame.name = "CardFrame"
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.z_index = 3
+	frame.add_theme_stylebox_override("panel", _card_frame_style(frame_color, is_center))
+	card.add_child(frame)
+
+	cards.append(card)
+	card_images.append(image)
+	card_names.append(name_label)
+	card_footers.append(footer)
+	card_portrait_materials.append(portrait_material)
+
+
+func _build_actions() -> void:
+	play_button = _make_action_button("ИГРАТЬ", true)
+	play_button.name = "PlayButton"
+	play_button.anchor_left = 1.0
+	play_button.anchor_top = 1.0
+	play_button.anchor_right = 1.0
+	play_button.anchor_bottom = 1.0
+	play_button.offset_left = -345.0
+	play_button.offset_top = -180.0
+	play_button.offset_right = -45.0
+	play_button.offset_bottom = -108.0
+	play_button.custom_minimum_size = Vector2(300.0, 72.0)
+	play_button.add_theme_font_size_override("font_size", 26)
+	play_button.add_theme_color_override("font_color", Color(0.16, 0.1, 0.02))
+	play_button.add_theme_color_override("font_hover_color", Color(0.1, 0.06, 0.01))
+	play_button.add_theme_color_override("font_pressed_color", Color(0.1, 0.06, 0.01))
+	play_button.add_theme_color_override("font_disabled_color", Color(0.2, 0.13, 0.03))
+	play_button.add_theme_stylebox_override("normal", _play_button_style(false, false))
+	play_button.add_theme_stylebox_override("hover", _play_button_style(true, false))
+	play_button.add_theme_stylebox_override("pressed", _play_button_style(true, false))
+	play_button.add_theme_stylebox_override("disabled", _play_button_style(false, true))
+	play_button.pressed.connect(_start_network_battle)
+	add_child(play_button)
+
+	tutorial_button = _make_action_button("ОБУЧЕНИЕ", false)
+	tutorial_button.name = "TutorialButton"
+	tutorial_button.anchor_left = 1.0
+	tutorial_button.anchor_top = 1.0
+	tutorial_button.anchor_right = 1.0
+	tutorial_button.anchor_bottom = 1.0
+	tutorial_button.offset_left = -345.0
+	tutorial_button.offset_top = -100.0
+	tutorial_button.offset_right = -45.0
+	tutorial_button.offset_bottom = -28.0
+	tutorial_button.custom_minimum_size = Vector2(300.0, 72.0)
+	tutorial_button.add_theme_font_size_override("font_size", 22)
+	tutorial_button.pressed.connect(_start_tutorial)
+	add_child(tutorial_button)
+	_refresh_tutorial_button()
+
+	var settings_button := _make_action_button("", false)
+	settings_button.name = "SettingsButton"
+	settings_button.anchor_left = 0.0
+	settings_button.anchor_top = 1.0
+	settings_button.anchor_right = 0.0
+	settings_button.anchor_bottom = 1.0
+	settings_button.offset_left = 45.0
+	settings_button.offset_top = -109.0
+	settings_button.offset_right = 109.0
+	settings_button.offset_bottom = -45.0
+	settings_button.custom_minimum_size = Vector2(64.0, 64.0)
+	settings_button.add_theme_stylebox_override("normal", _gear_button_style(false))
+	settings_button.add_theme_stylebox_override("hover", _gear_button_style(true))
+	settings_button.add_theme_stylebox_override("pressed", _gear_button_style(true))
+	settings_button.pressed.connect(_open_settings)
+	var gear_icon := Label.new()
+	gear_icon.name = "GearIcon"
+	gear_icon.text = "⚙"
+	gear_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gear_icon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gear_icon.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	gear_icon.add_theme_font_override("font", font)
+	gear_icon.add_theme_font_size_override("font_size", 28)
+	gear_icon.add_theme_color_override("font_color", PALE)
+	gear_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	settings_button.add_child(gear_icon)
+	add_child(settings_button)
+
+	settings_panel = preload("res://scripts/settings_panel.gd").new() as Control
+	settings_panel.name = "LobbySettingsPanel"
+	settings_panel.visible = false
+	settings_panel.z_index = 100
+	settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	settings_panel.connect("back_requested", _close_settings)
+	add_child(settings_panel)
+
+
+func _gear_button_style(hovered: bool) -> StyleBoxFlat:
+	var style := _action_style(false, hovered)
+	style.set_corner_radius_all(32)
+	return style
+
+
+func _open_settings() -> void:
+	settings_panel.visible = true
+
+
+func _close_settings() -> void:
+	settings_panel.visible = false
+
+
+func _refresh_selection() -> void:
+	var side_classes: Array[int] = []
+	for hero_class in range(3):
+		if hero_class != selected_class:
+			side_classes.append(hero_class)
+	slot_classes[0] = side_classes[0]
+	slot_classes[1] = selected_class
+	slot_classes[2] = side_classes[1]
+	for slot in range(3):
+		var hero_class: int = slot_classes[slot]
+		var frame_color: Color = CLASS_FRAME_COLORS.get(hero_class, GOLD)
+		var texture := load(HERO_CARD_ART[hero_class]) as Texture2D
+		card_images[slot].texture = texture
+		card_names[slot].text = HERO_NAMES[hero_class]
+		for style_name in ["normal", "hover", "pressed"]:
+			cards[slot].add_theme_stylebox_override(style_name, _card_style(slot == 1, style_name != "normal", frame_color))
+		card_footers[slot].add_theme_stylebox_override("panel", _card_footer_style(frame_color))
+		var frame := cards[slot].get_node_or_null("CardFrame") as Panel
+		if frame != null:
+			frame.add_theme_stylebox_override("panel", _card_frame_style(frame_color, slot == 1))
+		if slot == 1:
+			card_images[slot].modulate = Color.WHITE
+			card_names[slot].add_theme_color_override("font_color", GOLD)
+		else:
+			card_images[slot].modulate = Color(0.62, 0.65, 0.72, 1.0)
+			card_names[slot].add_theme_color_override("font_color", Color(0.72, 0.75, 0.82))
+	var avatar_source := load(HERO_FACE[selected_class]) as Texture2D
+	if avatar_source != null:
+		avatar.texture = avatar_source
+	_refresh_player_profile()
+	_refresh_player_menu()
+	_refresh_weapon_shop()
+
+
+func _refresh_player_profile() -> void:
+	if profile_name_label == null or profile_level_label == null:
+		return
+	var character_key: String = ['warrior', 'mage', 'fairy'][selected_class]
+	var character_level := int(MetaProgression.char_levels.get(character_key, 1))
+	var character_xp := int(MetaProgression.char_xps.get(character_key, 0))
+	var nickname := MetaProgression.player_nickname.strip_edges()
+	if nickname.is_empty():
+		nickname = "Игрок"
+	profile_name_label.text = nickname
+	profile_level_label.text = '%s · Уровень %d' % [HERO_NAMES[selected_class], character_level]
+	profile_name_label.add_theme_color_override('font_color', PALE)
+	profile_level_label.add_theme_color_override('font_color', Color(0.7, 0.75, 0.84))
+	profile_level_label.add_theme_color_override('font_shadow_color', Color(0.0, 0.0, 0.0, 0.7))
+	profile_level_label.add_theme_constant_override('shadow_offset_x', 1)
+	profile_level_label.add_theme_constant_override('shadow_offset_y', 2)
+	profile_level_label.scale = Vector2.ONE
+	experience_bar.max_value = MetaProgression.get_xp_for_next_level(character_key)
+	var xp_gain := 0
+	if MetaProgression.last_xp_gain > 0 and MetaProgression.last_xp_gain_character == character_key:
+		xp_gain = MetaProgression.last_xp_gain
+		MetaProgression.last_xp_gain = 0
+	if xp_gain > 0 and character_xp >= xp_gain:
+		experience_bar.value = character_xp - xp_gain
+		var bar_tween := create_tween()
+		bar_tween.tween_property(experience_bar, "value", float(character_xp), 1.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	else:
+		experience_bar.value = character_xp
+	if profile_xp_label != null:
+		if character_level >= MetaProgression.MAX_CHARACTER_LEVEL:
+			profile_xp_label.text = "Максимальный уровень"
+		else:
+			var next_level_xp := MetaProgression.get_xp_for_next_level(character_key)
+			var remaining := maxi(0, next_level_xp - character_xp)
+			var reward := MetaProgression.get_shard_reward_for_level(character_level + 1)
+			profile_xp_label.text = "До уровня: %d XP · %d" % [remaining, reward]
+	if MetaProgression.consume_level_up_for(character_key):
+		profile_level_label.add_theme_color_override('font_color', GOLD)
+		profile_level_label.add_theme_color_override('font_shadow_color', Color(1.0, 0.68, 0.12, 0.95))
+		profile_level_label.add_theme_constant_override('shadow_offset_x', 0)
+		profile_level_label.add_theme_constant_override('shadow_offset_y', 0)
+		var level_up_tween := create_tween()
+		level_up_tween.tween_property(profile_level_label, 'scale', Vector2(1.16, 1.16), 0.16)
+		level_up_tween.tween_property(profile_level_label, 'scale', Vector2.ONE, 0.3)
+		_play_level_up_feedback()
+
+
+func _play_level_up_feedback() -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = preload("res://assets/audio/Soundza_Game_SFX_Pack/jingles_stingers/level_up_chime.wav")
+	player.volume_db = -4.0
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+	if profile_xp_label == null or not is_instance_valid(profile_xp_label):
+		return
+	profile_xp_label.text = "✦ НОВЫЙ УРОВЕНЬ!"
+	profile_xp_label.add_theme_color_override("font_color", GOLD)
+	await get_tree().create_timer(2.6).timeout
+	if is_instance_valid(profile_xp_label):
+		_refresh_player_profile()
+
+
+func _on_side_card_pressed(slot: int) -> void:
+	selected_class = slot_classes[slot]
+	_save_selection()
+	_refresh_selection()
+
+
+func _start_network_battle() -> void:
+	if NetworkManager.is_connecting():
+		return
+	_save_selection()
+	get_tree().set_meta("tutorial_mode", false)
+	get_tree().set_meta("network_play", true)
+	get_tree().set_meta("selected_class", selected_class)
+	get_tree().set_meta("selected_team", 0)
+	var error := get_tree().change_scene_to_file("res://scenes/LoadingScreen.tscn")
+	if error != OK:
+		get_tree().set_meta("network_play", false)
+		_show_info("Не удалось открыть экран поиска.")
+
+
+func _on_network_connected() -> void:
+	if not is_inside_tree():
+		return
+	_set_play_status("ПОИСК ИГРЫ...", true)
+
+
+func _on_network_match_started(room_id: int, _host_id: int, players: Array) -> void:
+	if not is_inside_tree():
+		return
+	get_tree().set_meta("network_play", true)
+	get_tree().set_meta("tutorial_mode", false)
+	get_tree().set_meta("selected_class", NetworkManager.local_class)
+	get_tree().set_meta("selected_team", NetworkManager.assigned_team)
+	get_tree().set_meta("network_host", NetworkManager.is_host)
+	get_tree().set_meta("network_room_id", room_id)
+	get_tree().set_meta("network_match_players", players)
+	if play_button != null:
+		_set_play_status("МАТЧ НАЙДЕН", true)
+	var error := get_tree().change_scene_to_file("res://scenes/Main.tscn")
+	if error != OK:
+		get_tree().set_meta("network_play", false)
+		_reset_network_button()
+		_show_info("Не удалось открыть арену.")
+
+
+func _on_network_failed(reason: String) -> void:
+	if not is_inside_tree():
+		return
+	get_tree().set_meta("network_play", false)
+	_reset_network_button()
+	_show_info("Не удалось подключиться к серверу: %s" % reason)
+
+
+func _on_network_disconnected() -> void:
+	_reset_network_button()
+
+
+func _reset_network_button() -> void:
+	_set_play_status("ИГРАТЬ", false)
+
+
+func _set_play_status(text: String, disabled: bool) -> void:
+	if play_button == null or not is_instance_valid(play_button):
+		return
+	play_button.text = text
+	play_button.disabled = disabled
+
+
+func _start_battle() -> void:
+	_save_selection()
+	if NetworkManager.is_connecting() or NetworkManager.is_server_connected():
+		NetworkManager.disconnect_from_server(false)
+	get_tree().set_meta("tutorial_mode", false)
+	get_tree().set_meta("network_play", false)
+	_record_normal_battle_started()
+	get_tree().set_meta("selected_class", selected_class)
+	var selected_team := randi_range(0, 1)
+	get_tree().set_meta("selected_team", selected_team)
+	var error := get_tree().change_scene_to_file("res://scenes/LoadingScreen.tscn")
+	if error != OK:
+		push_error("Не удалось открыть экран загрузки: %s" % error_string(error))
+
+
+func _start_tutorial() -> void:
+	if tutorial_button == null or tutorial_button.disabled:
+		return
+	_save_selection()
+	if NetworkManager.is_connecting() or NetworkManager.is_server_connected():
+		NetworkManager.disconnect_from_server(false)
+	get_tree().set_meta("selected_class", selected_class)
+	get_tree().set_meta("selected_team", 0)
+	get_tree().set_meta("tutorial_mode", true)
+	get_tree().set_meta("network_play", false)
+	var error := get_tree().change_scene_to_file("res://scenes/Main.tscn")
+	if error != OK:
+		push_error("Не удалось запустить обучение: %s" % error_string(error))
+
+
+func _tutorial_config() -> ConfigFile:
+	var config := ConfigFile.new()
+	config.load(TUTORIAL_SAVE_PATH)
+	return config
+
+
+func _tutorial_battles_used() -> int:
+	return maxi(0, int(_tutorial_config().get_value("tutorial", "battles_used", 0)))
+
+
+func _tutorial_completed() -> bool:
+	return bool(_tutorial_config().get_value("tutorial", "completed", false))
+
+
+func _record_normal_battle_started() -> void:
+	var config := _tutorial_config()
+	config.set_value("tutorial", "battles_used", _tutorial_battles_used() + 1)
+	var error := config.save(TUTORIAL_SAVE_PATH)
+	if error != OK:
+		push_error("Не удалось сохранить число боёв до обучения: %s" % error_string(error))
+	_refresh_tutorial_button()
+
+
+func _refresh_tutorial_button() -> void:
+	if tutorial_button == null:
+		return
+	tutorial_button.text = "ОБУЧЕНИЕ"
+	tutorial_button.disabled = false
+
+
+func _make_action_button(text: String, primary: bool) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(190, 54)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", GOLD if primary else PALE)
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_stylebox_override("normal", _action_style(primary, false))
+	button.add_theme_stylebox_override("hover", _action_style(primary, true))
+	button.add_theme_stylebox_override("pressed", _action_style(primary, true))
+	return button
+
+
+func _action_style(primary: bool, hovered: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.18, 0.14, 0.08, 0.94) if primary else Color(0.07, 0.09, 0.13, 0.93)
+	style.border_color = GOLD if primary else Color(0.46, 0.54, 0.69, 0.82)
+	if hovered:
+		style.bg_color = Color(0.27, 0.21, 0.11, 1.0) if primary else Color(0.12, 0.16, 0.22, 1.0)
+		style.border_color = Color(1.0, 0.88, 0.58) if primary else Color(0.76, 0.84, 0.98)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+
+func _play_button_style(hovered: bool, disabled: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	if disabled:
+		style.bg_color = Color(0.55, 0.45, 0.2, 0.85)
+		style.border_color = Color(0.76, 0.65, 0.35, 0.9)
+	else:
+		style.bg_color = Color(1.0, 0.8, 0.22) if not hovered else Color(1.0, 0.9, 0.42)
+		style.border_color = Color(1.0, 0.94, 0.62)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 8.0
+	style.content_margin_bottom = 8.0
+	return style
+
+
+func _card_style(is_center: bool, hovered: bool, frame_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.045, 0.06, 0.09, 0.95) if is_center else Color(0.035, 0.045, 0.07, 0.85)
+	if hovered and not is_center:
+		style.bg_color = Color(0.075, 0.09, 0.13, 0.97)
+	style.border_color = Color(frame_color.r, frame_color.g, frame_color.b, 1.0 if is_center else 0.5)
+	if hovered and not is_center:
+		style.border_color = frame_color
+	style.set_border_width_all(0)
+	style.set_corner_radius_all(16 if is_center else 12)
+	style.content_margin_left = 0.0
+	style.content_margin_right = 0.0
+	style.content_margin_top = 0.0
+	style.content_margin_bottom = 0.0
+	return style
+
+
+func _card_frame_style(frame_color: Color, is_center: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	style.border_color = frame_color
+	style.set_border_width_all(3 if is_center else 2)
+	style.set_corner_radius_all(16 if is_center else 12)
+	style.content_margin_left = 0.0
+	style.content_margin_right = 0.0
+	style.content_margin_top = 0.0
+	style.content_margin_bottom = 0.0
+	return style
+
+
+func _card_footer_style(frame_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.02, 0.028, 0.05, 0.96)
+	style.border_color = Color(frame_color.r, frame_color.g, frame_color.b, 0.9)
+	style.border_width_top = 2
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 6.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 2.0
+	style.content_margin_bottom = 2.0
+	return style
+
+
+func _panel_style(border_color: Color, fill_color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill_color
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 12.0
+	style.content_margin_right = 12.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	return style
+
+
+func _shard_icon(icon_size: int) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = SHARD_ICON
+	icon.custom_minimum_size = Vector2(icon_size * 0.7, icon_size)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+
+func _make_label(text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.7))
+	label.add_theme_constant_override("shadow_offset_x", 1)
+	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label

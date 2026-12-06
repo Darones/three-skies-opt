@@ -1,0 +1,129 @@
+# RelaxDev deployment
+
+## Project settings
+
+- Repository: `Darones/three-skies-server`
+- Branch: `main`
+- Root directory / Build context: `server`
+- Build type: **Docker**
+- Dockerfile: `Dockerfile` (relative to the project root `server`)
+- Container port: `8080`
+
+If Root directory is left at the repository root, RelaxDev may pick up the wrong
+context. The Go server lives in `server/`; always build from there.
+
+Local Docker build check:
+
+```bash
+docker build -t three-skies-server ./server
+```
+
+The Go server reads the port from `PORT`, listens on all interfaces
+(`0.0.0.0`), and defaults to `8080` when `PORT` is empty.
+
+## Health endpoint
+
+`GET https://three-skies-server.relaxdev.ru/health`
+
+```json
+{"success":true,"status":"ok","database":"ok","uptime_seconds":42}
+```
+
+The server no longer exits when the database is missing or unreachable. It keeps
+running and reports the problem:
+
+```json
+{"success":true,"status":"degraded","database":"down","database_error":"..."}
+```
+
+While the database is down, `/health` answers `200` and every data endpoint
+answers `503` with `{"success":false,"error":"Database unavailable"}`. The server
+re-checks the database every 15 seconds and recovers on its own.
+
+## Environment variables
+
+Add in **Project → Variables**:
+
+```text
+DATABASE_URL=postgres://USER:PASSWORD@HOST:5432/DB?sslmode=require
+```
+
+`PORT=8080` is supplied by RelaxDev automatically; the server also defaults to
+8080 when `PORT` is empty.
+
+Do not put the database password into the repository or Dockerfile.
+
+## PostgreSQL
+
+1. Open **Project → Databases → PostgreSQL** and create a database.
+2. Attach it to the project; RelaxDev adds `DATABASE_URL` automatically.
+3. Apply the schema in the database studio or with `psql`:
+
+```bash
+psql "$DATABASE_URL" -f schema.sql
+```
+
+The server also creates the `players` and `matches` tables at startup, so a
+fresh database works without a manual migration. `schema.sql` is kept for
+deployments where migrations are applied separately.
+
+## Domain and WebSocket
+
+Attach the domain `three-skies-server.relaxdev.ru` to the service and route it to the
+container port `8080`. The same HTTP listener serves REST and the WebSocket
+endpoint at `/ws`; RelaxDev's proxy must allow WebSocket upgrades.
+
+## HTML5 client at /game/
+
+The web export is served from the same container, so players do not download
+86 MB from GitHub Pages (which is very slow from Russia):
+
+- `server/web/` contains the exported build (`index.html`, `index.js`,
+  `index.wasm`, `index.pck`, worklets, fonts, VK bridge).
+- The container serves it at `https://three-skies-server.relaxdev.ru/game/`.
+- `WEB_DIR` defaults to `/app/web`; the image sets it explicitly.
+- `index.html` and `index.pck` are sent with `Cache-Control: no-cache`; other
+  assets are cached for a day. The PCK has a fixed name on this host.
+- RelaxDev's clone drops blobs above ~20 MB, so `index.wasm` and `index.pck`
+  may be missing from the build context. On first start the server downloads
+  them in the background from `WEB_ORIGIN` (a comma-separated list of mirrors,
+  GitHub raw first, ghproxy second) and caches them in `/app/web`. The first
+  request waits for the download; later requests are served locally.
+- The pre-compressed `.gz` copies cut the wasm transfer from 39 MB to about
+  10 MB.
+
+Client defaults:
+
+- Game page: `https://three-skies-server.relaxdev.ru/game/`
+- REST: `https://three-skies-server.relaxdev.ru`
+- WebSocket: `wss://three-skies-server.relaxdev.ru/ws`
+
+## Auto-deploy
+
+RelaxDev supports GitHub push auto-deploy through its own repository webhook.
+Enable **Auto-deploy** in the project after connecting the GitHub repository.
+A GitHub Actions deploy workflow is not required.
+
+## When the domain returns 502
+
+1. Check `/health` first. JSON means the container and the port are fine and the
+   message points at the database (`database_error`).
+2. A 502 from nginx means nothing answers on the routed port. Check the last
+   build log in RelaxDev:
+   - `DATABASE_URL is required` is no longer fatal, so it will not cause 502;
+   - `server listening on :8080` must appear in the runtime log;
+   - a build error means the build context is wrong.
+3. Confirm Build context = `server`, Dockerfile = `Dockerfile`, port = `8080`.
+
+## Local testing
+
+Override the production endpoints without editing the project:
+
+```powershell
+$env:THREE_SKIES_API_BASE_URL = "http://127.0.0.1:8080"
+$env:THREE_SKIES_WS_URL = "ws://127.0.0.1:8080/ws"
+```
+
+The same values can be changed in `project.godot` under `[network]`.
+
+<!-- deploy trigger 2026-11-23 15:17 -->
